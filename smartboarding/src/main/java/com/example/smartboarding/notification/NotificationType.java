@@ -1,0 +1,12 @@
+package com.example.smartboarding.notification;
+
+public enum NotificationType {
+	BOOKING_CREATED,
+	BOOKING_CONFIRMED,
+	BOOKING_REJECTED,
+	BOOKING_CANCELLED,
+	PAYMENT_SUCCESS,
+	PAYMENT_FAILED,
+	PAYMENT_REFUNDED,
+	PROPERTY_FAVORITED
+}
