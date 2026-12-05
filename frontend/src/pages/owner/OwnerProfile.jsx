@@ -1,0 +1,202 @@
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import Button from '../../components/common/Button';
+import Badge from '../../components/common/Badge';
+import { AlertCircle, CheckCircle2, User } from 'lucide-react';
+
+const emptyForm = {
+  fullName: '',
+  email: '',
+  phone: '',
+  nicNumber: '',
+  address: '',
+};
+
+export const OwnerProfile = () => {
+  const { loadMyProfile, updateMyProfile } = useAuth();
+  const [form, setForm] = useState(emptyForm);
+  const [account, setAccount] = useState(null);
+  const [verificationStatus, setVerificationStatus] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const profile = await loadMyProfile();
+        setAccount(profile.user);
+        setVerificationStatus(profile.owner?.verificationStatus);
+        setForm({
+          fullName: profile.user.fullName || '',
+          email: profile.user.email || '',
+          phone: profile.user.phone || '',
+          nicNumber: profile.owner?.nicNumber || '',
+          address: profile.owner?.address || '',
+        });
+      } catch (loadError) {
+        setError(loadError.message || 'Unable to load your profile.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadProfile();
+  }, [loadMyProfile]);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      const profile = await updateMyProfile({
+        fullName: form.fullName,
+        phone: form.phone,
+        address: form.address,
+      });
+      setAccount(profile.user);
+      setVerificationStatus(profile.owner?.verificationStatus);
+      setForm({
+        fullName: profile.user.fullName || '',
+        email: profile.user.email || '',
+        phone: profile.user.phone || '',
+        nicNumber: profile.owner?.nicNumber || '',
+        address: profile.owner?.address || '',
+      });
+      setSuccess('Profile updated.');
+    } catch (saveError) {
+      setError(saveError.message || 'Unable to update your profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="py-16 text-center text-sm text-[#647168]">Loading profile…</div>;
+  }
+
+  return (
+    <div className="space-y-6 pb-16 max-w-4xl mx-auto">
+      <div>
+        <h1 className="text-2xl font-black text-[#09251C] tracking-tight">
+          House Owner Account Profile
+        </h1>
+        <p className="text-xs text-[#647168] mt-0.5">
+          View your account status and update your name, phone number, and address.
+        </p>
+      </div>
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+      {success && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{success}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E8D8C5] shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-4 border-b border-[#E8D8C5]">
+            <div className="flex items-center gap-3">
+              {account?.profileImageUrl ? (
+                <img
+                  src={account.profileImageUrl}
+                  alt={form.fullName}
+                  className="w-12 h-12 rounded-full object-cover border"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full border bg-[#F8EADC] text-[#09251C] flex items-center justify-center">
+                  <User className="w-5 h-5" />
+                </div>
+              )}
+              <div>
+                <h3 className="font-bold text-sm text-[#09251C]">{form.fullName}</h3>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <Badge status={account?.status || 'Unknown'} />
+                  {verificationStatus && <Badge status={verificationStatus} />}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label htmlFor="owner-full-name" className="block font-bold text-[#09251C] mb-1">Full Name</label>
+              <input
+                id="owner-full-name"
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                value={form.fullName}
+                onChange={(event) => setForm({ ...form, fullName: event.target.value })}
+                className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:ring-1 focus:ring-[#09251C]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="owner-email" className="block font-bold text-[#09251C] mb-1">Email Address</label>
+              <input
+                id="owner-email"
+                type="email"
+                value={form.email}
+                disabled
+                className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E8D8C5] bg-gray-50 text-gray-500 cursor-not-allowed"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="owner-phone" className="block font-bold text-[#09251C] mb-1">Mobile Phone Number</label>
+              <input
+                id="owner-phone"
+                type="tel"
+                required
+                value={form.phone}
+                onChange={(event) => setForm({ ...form, phone: event.target.value })}
+                className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:ring-1 focus:ring-[#09251C]"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="owner-nic" className="block font-bold text-[#09251C] mb-1">NIC Reference</label>
+              <input
+                id="owner-nic"
+                type="text"
+                value={form.nicNumber}
+                disabled
+                className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E8D8C5] bg-gray-50 text-gray-500 cursor-not-allowed font-mono"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="owner-address" className="block font-bold text-[#09251C] mb-1">Residential Address</label>
+              <textarea
+                id="owner-address"
+                required
+                maxLength={300}
+                rows={3}
+                value={form.address}
+                onChange={(event) => setForm({ ...form, address: event.target.value })}
+                className="w-full px-3.5 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:ring-1 focus:ring-[#09251C]"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button type="submit" variant="primary" size="md" loading={saving}>
+            Save profile
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default OwnerProfile;
