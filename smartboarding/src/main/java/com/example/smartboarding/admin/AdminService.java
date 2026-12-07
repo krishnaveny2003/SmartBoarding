@@ -2,6 +2,7 @@ package com.example.smartboarding.admin;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -23,6 +24,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.example.smartboarding.admin.dto.AdminDashboardResponse;
 import com.example.smartboarding.admin.dto.AdminKpis;
@@ -42,6 +44,9 @@ import com.example.smartboarding.user.UserNotFoundException;
 import com.example.smartboarding.user.UserRepository;
 import com.example.smartboarding.user.UserRole;
 import com.example.smartboarding.user.UserStatus;
+import com.example.smartboarding.notification.NotificationService;
+import com.example.smartboarding.notification.NotificationType;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Service
 public class AdminService {
@@ -52,16 +57,28 @@ public class AdminService {
 	private final OwnerProfileRepository ownerProfileRepository;
 	private final MongoTemplate mongoTemplate;
 	private final AuditService auditService;
+	private final NotificationService notificationService;
 
 	public AdminService(
 			UserRepository userRepository,
 			OwnerProfileRepository ownerProfileRepository,
 			MongoTemplate mongoTemplate,
 			AuditService auditService) {
+		this(userRepository, ownerProfileRepository, mongoTemplate, auditService, null);
+	}
+
+	@Autowired
+	public AdminService(
+			UserRepository userRepository,
+			OwnerProfileRepository ownerProfileRepository,
+			MongoTemplate mongoTemplate,
+			AuditService auditService,
+			NotificationService notificationService) {
 		this.userRepository = userRepository;
 		this.ownerProfileRepository = ownerProfileRepository;
 		this.mongoTemplate = mongoTemplate;
 		this.auditService = auditService;
+		this.notificationService = notificationService;
 	}
 
 	public List<AdminStudentResponse> findStudents(String search, String status) {
@@ -158,13 +175,37 @@ public class AdminService {
 		if (nextStatus == UserStatus.SUSPENDED && !StringUtils.hasText(request.reason())) {
 			throw new IllegalArgumentException("A reason is required to suspend an account.");
 		}
+		if (nextStatus == UserStatus.SUSPENDED && request.suspensionDays() != null
+				&& (request.suspensionDays() < 1 || request.suspensionDays() > 3650)) {
+			throw new IllegalArgumentException("Suspension duration must be between 1 and 3650 days.");
+		}
 		if (nextStatus == UserStatus.ACTIVE && !target.isEmailVerified()) {
 			throw new IllegalArgumentException("An account must have a verified email before activation.");
 		}
 		var previousStatus = target.getStatus();
+		var now = Instant.now();
 		target.setStatus(nextStatus);
-		target.setUpdatedAt(Instant.now());
+		target.setUpdatedAt(now);
+		if (nextStatus == UserStatus.SUSPENDED) {
+			target.setSuspensionReason(request.reason().trim());
+			target.setSuspendedAt(now);
+			target.setSuspensionUntil(request.suspensionDays() == null
+					? null
+					: now.plus(request.suspensionDays(), ChronoUnit.DAYS));
+		} else {
+			target.setSuspensionReason(null);
+			target.setSuspendedAt(null);
+			target.setSuspensionUntil(null);
+		}
 		var savedUser = userRepository.save(target);
+		if (target.getRole() == UserRole.OWNER && nextStatus == UserStatus.SUSPENDED) {
+			mongoTemplate.updateMulti(
+					Query.query(Criteria.where("ownerId").is(new ObjectId(savedUser.getId()))),
+					new org.springframework.data.mongodb.core.query.Update()
+							.set("status", com.example.smartboarding.property.PropertyStatus.SUSPENDED.name())
+							.set("updatedAt", now),
+					"properties");
+		}
 		var action = nextStatus == UserStatus.SUSPENDED ? "USER_SUSPENDED"
 				: previousStatus == UserStatus.SUSPENDED ? "USER_REACTIVATED" : "USER_ACTIVATED";
 		auditService.recordAdminAction(
@@ -175,7 +216,56 @@ public class AdminService {
 				request.reason(),
 				previousStatus.name(),
 				nextStatus.name());
+		if (target.getRole() == UserRole.OWNER && notificationService != null) {
+			notificationService.createComplaint(
+					new ObjectId(savedUser.getId()),
+					nextStatus == UserStatus.SUSPENDED
+							? NotificationType.OWNER_SUSPENDED
+							: NotificationType.OWNER_SUSPENSION_CHANGED,
+					nextStatus == UserStatus.SUSPENDED ? "Account suspended" : "Account status changed",
+					nextStatus == UserStatus.SUSPENDED
+							? "Your owner account was suspended. Reason: " + request.reason()
+							: "Your owner account status changed to " + nextStatus.name() + ".",
+					null,
+					"/owner/profile");
+			userRepository.findByRole(UserRole.ADMIN).forEach(admin ->
+					notificationService.createComplaint(
+							new ObjectId(admin.getId()),
+							NotificationType.OWNER_SUSPENSION_CHANGED,
+							"Owner suspension status changed",
+							savedUser.getFullName() + " account status changed to " + nextStatus.name() + ".",
+							null,
+							"/admin/owners"));
+		}
 		return savedUser;
+	}
+
+	@Scheduled(fixedDelay = 60000)
+	public void expireTemporarySuspensions() {
+		var now = Instant.now();
+		userRepository.findAll().stream()
+				.filter(user -> user.getStatus() == UserStatus.SUSPENDED)
+				.filter(user -> user.getSuspensionUntil() != null)
+				.filter(user -> user.getSuspensionUntil().isBefore(now))
+				.forEach(user -> {
+					user.setStatus(UserStatus.ACTIVE);
+					user.setSuspensionUntil(null);
+					user.setSuspensionReason(null);
+					user.setUpdatedAt(now);
+					var saved = userRepository.save(user);
+					auditService.recordAuthenticationEvent(saved,
+							"OWNER_SUSPENSION_EXPIRED",
+							"Temporary owner suspension expired automatically.");
+					if (notificationService != null) {
+						notificationService.createComplaint(
+								new ObjectId(saved.getId()),
+								NotificationType.OWNER_SUSPENSION_CHANGED,
+								"Suspension ended",
+								"Your temporary owner account suspension has expired.",
+								null,
+								"/owner/profile");
+					}
+				});
 	}
 
 	public AdminDashboardResponse getDashboardMetrics() {
@@ -399,7 +489,13 @@ public class AdminService {
 				profile == null || profile.getVerificationStatus() == null
 						? null : displayStatus(profile.getVerificationStatus().name()),
 				user.getCreatedAt(),
-				displayStatus(user.getStatus()));
+				displayStatus(user.getStatus()),
+				user.getSuspensionReason(),
+				user.getSuspendedAt(),
+				user.getSuspensionUntil(),
+				profile == null ? null : profile.getComplaintWarningAt(),
+				profile == null ? null : profile.getComplaintWarningReason(),
+				profile == null ? null : profile.getComplaintWarningExplanation());
 	}
 
 	private static UserStatus parseStatusFilter(String status) {

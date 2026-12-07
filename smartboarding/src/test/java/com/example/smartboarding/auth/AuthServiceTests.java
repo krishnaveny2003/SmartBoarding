@@ -143,8 +143,8 @@ class AuthServiceTests {
 		});
 		authService.registerOwner(new OwnerRegistrationRequest(
 				"Test Owner", "owner@example.com", "password123", "+94771234567", "123456789V", "Kelaniya",
-				"Green View Lodge", "BOARDING_HOUSE", "Boys", "42 Main Road", 6.9744, 79.9161,
-				"Student accommodation near campus.", "Dalugama"));
+				"Green View Lodge", "BOARDING_HOUSE", "Boys", "42 Main Road", "Dalugama", 6.9744, 79.9161,
+				"Student accommodation near campus.", "Dalugama", "No. 42/3", "Main Road"));
 
 		var savedUser = ArgumentCaptor.forClass(User.class);
 		verify(userRepository).save(savedUser.capture());
@@ -160,7 +160,11 @@ class AuthServiceTests {
 		assertEquals("Green View Lodge", savedOwner.getValue().getRegistrationPropertyName());
 		assertEquals("BOARDING_HOUSE", savedOwner.getValue().getRegistrationPropertyType());
 		assertEquals("Boys", savedOwner.getValue().getRegistrationPropertyGender());
-		assertEquals("42 Main Road", savedOwner.getValue().getRegistrationPropertyAddress());
+		assertEquals("No. 42/3, Main Road, Dalugama, Kelaniya",
+				savedOwner.getValue().getRegistrationPropertyAddress());
+		assertEquals("No. 42/3", savedOwner.getValue().getRegistrationPropertyBuildingNumber());
+		assertEquals("Main Road", savedOwner.getValue().getRegistrationPropertyStreetName());
+		assertEquals("Dalugama", savedOwner.getValue().getRegistrationPropertyArea());
 		assertEquals(6.9744, savedOwner.getValue().getRegistrationPropertyLatitude());
 		assertEquals(79.9161, savedOwner.getValue().getRegistrationPropertyLongitude());
 		var propertyRequest = ArgumentCaptor.forClass(PropertyCreateRequest.class);
@@ -172,6 +176,9 @@ class AuthServiceTests {
 		assertEquals(null, propertyRequest.getValue().monthlyPrice());
 		assertEquals(null, propertyRequest.getValue().depositAmount());
 		assertEquals(List.of(), propertyRequest.getValue().amenities());
+		assertEquals("Dalugama", propertyRequest.getValue().area());
+		assertEquals("No. 42/3", propertyRequest.getValue().buildingNumber());
+		assertEquals("Main Road", propertyRequest.getValue().streetName());
 		assertEquals("Dalugama", propertyRequest.getValue().distanceDisplay());
 		assertEquals("507f1f77bcf86cd799439011", ownerPrincipal.getValue().getUser().getId());
 		verify(otpService).sendEmailVerification("owner@example.com");

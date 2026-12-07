@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import { AlertCircle, CheckCircle2, User } from 'lucide-react';
+import complaintService from '../../services/complaintService';
 
 const emptyForm = {
   fullName: '',
@@ -21,6 +22,8 @@ export const OwnerProfile = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [warningExplanation, setWarningExplanation] = useState('');
+  const [warning, setWarning] = useState(null);
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -28,6 +31,8 @@ export const OwnerProfile = () => {
         const profile = await loadMyProfile();
         setAccount(profile.user);
         setVerificationStatus(profile.owner?.verificationStatus);
+        setWarning(profile.owner?.complaintWarningAt ? profile.owner : null);
+        setWarningExplanation(profile.owner?.complaintWarningExplanation || '');
         setForm({
           fullName: profile.user.fullName || '',
           email: profile.user.email || '',
@@ -97,6 +102,50 @@ export const OwnerProfile = () => {
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{success}</span>
+        </div>
+      )}
+
+      {warning && (
+        <div className="bg-white rounded-3xl p-6 border border-amber-200 shadow-xs space-y-3">
+          <h3 className="text-sm font-bold text-amber-900">Complaint accountability warning</h3>
+          <p className="text-xs text-[#647168]">{warning.complaintWarningReason}</p>
+          {warning.complaintWarningExplanation ? (
+            <p className="text-xs rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-emerald-800">
+              Submitted explanation: {warning.complaintWarningExplanation}
+            </p>
+          ) : (
+            <form
+              onSubmit={async (event) => {
+                event.preventDefault();
+                setSaving(true);
+                setError('');
+                try {
+                  await complaintService.submitWarningExplanation(warningExplanation);
+                  setSuccess('Your warning explanation was submitted for admin review.');
+                  setWarning({ ...warning, complaintWarningExplanation: warningExplanation });
+                } catch (submitError) {
+                  setError(submitError.message);
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="space-y-2"
+            >
+              <label className="block text-xs font-bold text-[#09251C]">Owner explanation / appeal</label>
+              <textarea
+                required
+                minLength={10}
+                maxLength={3000}
+                rows={4}
+                value={warningExplanation}
+                onChange={(event) => setWarningExplanation(event.target.value)}
+                className="w-full rounded-xl border border-[#E8D8C5] px-3 py-2 text-xs"
+              />
+              <Button type="submit" variant="outline" size="sm" loading={saving}>
+                Submit explanation
+              </Button>
+            </form>
+          )}
         </div>
       )}
 

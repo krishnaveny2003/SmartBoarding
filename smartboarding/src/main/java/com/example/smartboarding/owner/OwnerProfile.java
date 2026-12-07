@@ -22,6 +22,9 @@ public class OwnerProfile {
 	private String registrationPropertyType;
 	private String registrationPropertyGender;
 	private String registrationPropertyAddress;
+	private String registrationPropertyBuildingNumber;
+	private String registrationPropertyStreetName;
+	private String registrationPropertyArea;
 	private Double registrationPropertyLatitude;
 	private Double registrationPropertyLongitude;
 	private OwnerVerificationStatus verificationStatus;
@@ -29,6 +32,10 @@ public class OwnerProfile {
 	private Instant verifiedAt;
 	private Instant createdAt;
 	private Instant updatedAt;
+	private Instant complaintWarningAt;
+	private String complaintWarningReason;
+	private String complaintWarningExplanation;
+	private Instant complaintWarningExplanationAt;
 
 	public String getId() {
 		return id;
@@ -134,6 +141,30 @@ public class OwnerProfile {
 		this.registrationPropertyAddress = registrationPropertyAddress;
 	}
 
+	public String getRegistrationPropertyBuildingNumber() {
+		return registrationPropertyBuildingNumber;
+	}
+
+	public void setRegistrationPropertyBuildingNumber(String registrationPropertyBuildingNumber) {
+		this.registrationPropertyBuildingNumber = registrationPropertyBuildingNumber;
+	}
+
+	public String getRegistrationPropertyStreetName() {
+		return registrationPropertyStreetName;
+	}
+
+	public void setRegistrationPropertyStreetName(String registrationPropertyStreetName) {
+		this.registrationPropertyStreetName = registrationPropertyStreetName;
+	}
+
+	public String getRegistrationPropertyArea() {
+		return registrationPropertyArea;
+	}
+
+	public void setRegistrationPropertyArea(String registrationPropertyArea) {
+		this.registrationPropertyArea = registrationPropertyArea;
+	}
+
 	public Double getRegistrationPropertyLatitude() {
 		return registrationPropertyLatitude;
 	}
@@ -189,4 +220,12 @@ public class OwnerProfile {
 	public void setUpdatedAt(Instant updatedAt) {
 		this.updatedAt = updatedAt;
 	}
+	public Instant getComplaintWarningAt() { return complaintWarningAt; }
+	public void setComplaintWarningAt(Instant complaintWarningAt) { this.complaintWarningAt = complaintWarningAt; }
+	public String getComplaintWarningReason() { return complaintWarningReason; }
+	public void setComplaintWarningReason(String complaintWarningReason) { this.complaintWarningReason = complaintWarningReason; }
+	public String getComplaintWarningExplanation() { return complaintWarningExplanation; }
+	public void setComplaintWarningExplanation(String complaintWarningExplanation) { this.complaintWarningExplanation = complaintWarningExplanation; }
+	public Instant getComplaintWarningExplanationAt() { return complaintWarningExplanationAt; }
+	public void setComplaintWarningExplanationAt(Instant complaintWarningExplanationAt) { this.complaintWarningExplanationAt = complaintWarningExplanationAt; }
 }

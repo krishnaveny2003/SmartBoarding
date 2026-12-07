@@ -125,7 +125,7 @@ class ComplaintIntegrationTests {
 								""".formatted(propertyId)))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.data.targetName").value("Complaint Test House"))
-				.andExpect(jsonPath("$.data.status").value("Submitted"))
+				.andExpect(jsonPath("$.data.status").value("Received"))
 				.andReturn();
 
 		var complaintId = com.jayway.jsonpath.JsonPath.read(
@@ -167,15 +167,95 @@ class ComplaintIntegrationTests {
 								"""))
 				.andExpect(status().isForbidden());
 
-		mockMvc.perform(put("/complaints/" + complaintId + "/status")
+		mockMvc.perform(put("/complaints/" + complaintId + "/processing")
+						.with(user(ownerPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"status":"Processing","resolutionNotes":"Inspection started and maintenance was scheduled."}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.status").value("Processing"));
+
+		mockMvc.perform(put("/complaints/" + complaintId + "/resolution")
+						.with(user(ownerPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"status":"Resolution Submitted","resolutionNotes":"The repair was completed and retested."}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.status").value("Resolution Submitted"));
+
+		mockMvc.perform(post("/complaints/" + complaintId + "/feedback")
+						.with(user(studentPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"resolved":true,"notes":"The repair has resolved the issue."}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.status").value("Verification"));
+
+		mockMvc.perform(post("/complaints/" + complaintId + "/approve")
 						.with(user(adminPrincipal))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"status":"Resolved","resolutionNotes":"The issue was verified and resolved."}
+								{"status":"Completed","resolutionNotes":"The repair was independently verified."}
 								"""))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.status").value("Resolved"))
+				.andExpect(jsonPath("$.data.status").value("Completed"))
 				.andExpect(jsonPath("$.data.resolutionNotes").exists());
+	}
+
+	@Test
+	void studentDisputeReopensComplaintAndPreventsOtherOwnerAccess() throws Exception {
+		var submitResult = mockMvc.perform(post("/complaints")
+						.with(user(studentPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{
+								  "category":"FACILITY_ISSUE",
+								  "targetId":"%s",
+								  "title":"Persistent water issue",
+								  "description":"The repaired water connection still leaks."
+								}
+								""".formatted(propertyId)))
+				.andExpect(status().isCreated())
+				.andReturn();
+		var complaintId = com.jayway.jsonpath.JsonPath.read(
+				submitResult.getResponse().getContentAsString(), "$.data.id");
+
+		mockMvc.perform(put("/complaints/" + complaintId + "/processing")
+						.with(user(ownerPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"status":"Processing","resolutionNotes":"Leak location inspected."}
+								"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(put("/complaints/" + complaintId + "/resolution")
+						.with(user(ownerPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"status":"Resolution Submitted","resolutionNotes":"The pipe joint was replaced and tested."}
+								"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/complaints/" + complaintId + "/feedback")
+						.with(user(studentPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"resolved":false,"notes":"The leak restarted the next morning."}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.status").value("Reopened"));
+
+		mockMvc.perform(post("/complaints/" + complaintId + "/reopen")
+						.with(user(studentPrincipal))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"status":"Reopened","resolutionNotes":"The same leak occurred again."}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.status").value("Reopened"));
 	}
 
 	@Test

@@ -10,4 +10,5 @@ public interface NotificationRepository extends MongoRepository<NotificationReco
 	List<NotificationRecord> findByUserIdOrderByCreatedAtDesc(ObjectId userId);
 	List<NotificationRecord> findByUserIdAndIsReadFalseOrderByCreatedAtDesc(ObjectId userId);
 	Optional<NotificationRecord> findByIdAndUserId(String id, ObjectId userId);
+	boolean existsByUserIdAndTitle(ObjectId userId, String title);
 }

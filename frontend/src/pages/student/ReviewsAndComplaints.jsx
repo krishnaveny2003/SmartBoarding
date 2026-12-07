@@ -42,6 +42,17 @@ export const ReviewsAndComplaints = () => {
   const [complaintTitle, setComplaintTitle] = useState('');
   const [complaintDescription, setComplaintDescription] = useState('');
   const [complaintSubmitting, setComplaintSubmitting] = useState(false);
+  const [complaintEvidence, setComplaintEvidence] = useState(null);
+  const downloadComplaintEvidence = async (complaintId, evidence) => {
+    try {
+      const blob = await complaintService.downloadEvidence(complaintId, evidence.objectPath);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (error) {
+      alert(error.message);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -156,17 +167,21 @@ export const ReviewsAndComplaints = () => {
         (property) => property.id === complaintPropertyId,
       );
 
-      await complaintService.submitComplaint({
+      const submitted = await complaintService.submitComplaint({
         category: complaintCategory,
         targetName: selectedProperty?.name || 'General Complaint',
         targetId: selectedProperty?.id || null,
         title: complaintTitle,
         description: complaintDescription,
       });
+      if (complaintEvidence) {
+        await complaintService.uploadEvidence(submitted.id, complaintEvidence);
+      }
 
       setComplaintModalOpen(false);
       setComplaintTitle('');
       setComplaintDescription('');
+      setComplaintEvidence(null);
       loadData();
     } catch (err) {
       alert(err.message);
@@ -327,10 +342,73 @@ export const ReviewsAndComplaints = () => {
                     <p className="text-xs text-[#647168] mt-1 leading-relaxed">{c.description}</p>
                   </div>
 
+                  {c.evidence?.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {c.evidence.map((evidence, index) => (
+                        <button
+                          type="button"
+                          key={`${evidence.objectPath}-${index}`}
+                          onClick={() => downloadComplaintEvidence(c.id, evidence)}
+                          className="rounded-lg border border-[#E8D8C5] px-2.5 py-1.5 text-[11px] font-semibold text-[#09251C]"
+                        >
+                          View evidence {index + 1}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {c.resolutionNotes && (
                     <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs">
                       <strong>Administrator Resolution Notes:</strong> {c.resolutionNotes}
                     </div>
+                  )}
+
+                  {c.status === 'Resolution Submitted' && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={async () => {
+                          try {
+                            await complaintService.submitFeedback(c.id, true, 'The issue has been resolved.');
+                            loadData();
+                          } catch (error) { alert(error.message); }
+                        }}
+                      >
+                        Confirm Resolution
+                      </Button>
+                      <Button
+                        variant="dangerOutline"
+                        size="sm"
+                        onClick={async () => {
+                          const notes = window.prompt('Describe why the issue remains unresolved.');
+                          if (!notes) return;
+                          try {
+                            await complaintService.submitFeedback(c.id, false, notes);
+                            loadData();
+                          } catch (error) { alert(error.message); }
+                        }}
+                      >
+                        Report Not Resolved
+                      </Button>
+                    </div>
+                  )}
+
+                  {(c.status === 'Completed' || c.status === 'Reopened') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={async () => {
+                        const reason = window.prompt('Describe the recurrence or unresolved issue.');
+                        if (!reason) return;
+                        try {
+                          await complaintService.reopenComplaint(c.id, reason);
+                          loadData();
+                        } catch (error) { alert(error.message); }
+                      }}
+                    >
+                      Reopen Complaint
+                    </Button>
                   )}
 
                   <div className="text-[10px] text-[#647168] pt-1">
@@ -481,6 +559,16 @@ export const ReviewsAndComplaints = () => {
               onChange={(e) => setComplaintDescription(e.target.value)}
               placeholder="Provide exact dates, times, and details of the issue..."
               className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:ring-1 focus:ring-[#09251C]"
+            />
+          </div>
+
+          <div>
+            <label className="block font-bold text-[#09251C] mb-1">Supporting Image (optional)</label>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setComplaintEvidence(event.target.files?.[0] || null)}
+              className="w-full text-xs"
             />
           </div>
 

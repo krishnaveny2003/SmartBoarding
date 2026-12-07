@@ -18,13 +18,18 @@ public class Property {
 	private String propertyType;
 	private String description;
 	private String address;
+	private String buildingNumber;
+	private String streetName;
+	private String area;
 	private String city;
+	private String presetReferenceName;
 	private String nearestUniversity;
 	private GenderPreference genderType;
 	private BigDecimal monthlyRent;
 	private BigDecimal depositAmount;
 	private Double distanceKm;
 	private String distanceDisplay;
+	private String distanceCalculationType;
 	private Double latitude;
 	private Double longitude;
 	private List<String> amenities = new ArrayList<>();
@@ -86,12 +91,44 @@ public class Property {
 		this.address = address;
 	}
 
+	public String getBuildingNumber() {
+		return buildingNumber;
+	}
+
+	public void setBuildingNumber(String buildingNumber) {
+		this.buildingNumber = buildingNumber;
+	}
+
+	public String getStreetName() {
+		return streetName;
+	}
+
+	public void setStreetName(String streetName) {
+		this.streetName = streetName;
+	}
+
+	public String getArea() {
+		return area;
+	}
+
+	public void setArea(String area) {
+		this.area = area;
+	}
+
 	public String getCity() {
 		return city;
 	}
 
 	public void setCity(String city) {
 		this.city = city;
+	}
+
+	public String getPresetReferenceName() {
+		return presetReferenceName;
+	}
+
+	public void setPresetReferenceName(String presetReferenceName) {
+		this.presetReferenceName = presetReferenceName;
 	}
 
 	public String getNearestUniversity() {
@@ -140,6 +177,14 @@ public class Property {
 
 	public void setDistanceDisplay(String distanceDisplay) {
 		this.distanceDisplay = distanceDisplay;
+	}
+
+	public String getDistanceCalculationType() {
+		return distanceCalculationType;
+	}
+
+	public void setDistanceCalculationType(String distanceCalculationType) {
+		this.distanceCalculationType = distanceCalculationType;
 	}
 
 	public Double getLatitude() {

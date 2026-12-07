@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import Button from '../../components/common/Button';
-import { Settings, ShieldCheck, Check } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 
 export const AdminSettings = () => {
-  const [saved, setSaved] = useState(false);
   const [settings, setSettings] = useState({
     utilityBillMaxAgeDays: 60,
     depositEscrowReleaseDays: 7,
@@ -12,12 +11,6 @@ export const AdminSettings = () => {
     requireNicUpload: true,
     adminNotificationEmail: 'admin@stayhub.lk',
   });
-
-  const handleSave = (e) => {
-    e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
-  };
 
   return (
     <div className="space-y-6 pb-16 max-w-4xl mx-auto">
@@ -30,7 +23,7 @@ export const AdminSettings = () => {
         </p>
       </div>
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form onSubmit={(event) => event.preventDefault()} className="space-y-6">
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E8D8C5] shadow-xs space-y-6">
           <div className="flex items-center gap-2 pb-4 border-b border-[#E8D8C5]">
             <ShieldCheck className="w-5 h-5 text-[#09251C]" />
@@ -93,14 +86,6 @@ export const AdminSettings = () => {
         </div>
 
         <div className="flex items-center justify-between">
-          {saved ? (
-            <span className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
-              <Check className="w-4 h-4 text-emerald-600" /> Platform configuration committed!
-            </span>
-          ) : (
-            <div />
-          )}
-
           <Button type="submit" variant="primary" size="md">
             Save System Settings
           </Button>

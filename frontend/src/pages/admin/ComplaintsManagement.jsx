@@ -17,6 +17,8 @@ export const ComplaintsManagement = () => {
   const [targetStatus, setTargetStatus] = useState('Resolved');
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+  const [evidenceUrls, setEvidenceUrls] = useState({});
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
 
   const loadComplaints = async () => {
     setLoading(true);
@@ -32,9 +34,36 @@ export const ComplaintsManagement = () => {
     loadComplaints();
   }, []);
 
+  useEffect(() => {
+    if (!activeComplaint?.evidence?.length) {
+      setEvidenceUrls({});
+      return undefined;
+    }
+    let cancelled = false;
+    const createdUrls = [];
+    setEvidenceLoading(true);
+    Promise.all(activeComplaint.evidence.map(async (evidence) => {
+      const blob = await complaintService.downloadEvidence(activeComplaint.id, evidence.objectPath);
+      const url = URL.createObjectURL(blob);
+      createdUrls.push(url);
+      return [evidence.objectPath, url];
+    })).then((entries) => {
+      if (!cancelled) setEvidenceUrls(Object.fromEntries(entries));
+    }).catch((error) => {
+      if (!cancelled) alert(error.message);
+    }).finally(() => {
+      if (!cancelled) setEvidenceLoading(false);
+    });
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [activeComplaint?.id]);
+
   const handleOpenResolution = (c) => {
     setActiveComplaint(c);
-    setTargetStatus(c.status === 'Submitted' ? 'Under Investigation' : 'Resolved');
+    setTargetStatus(c.status === 'Resolution Submitted' || c.status === 'Verification'
+      ? 'Completed' : c.status === 'Reopened' ? 'Reopened' : 'Dismissed');
     setResolutionNotes(c.resolutionNotes || '');
     setResolutionModalOpen(true);
   };
@@ -45,12 +74,15 @@ export const ComplaintsManagement = () => {
 
     setActionLoading(true);
     try {
-      await complaintService.updateComplaintStatus(
-        activeComplaint.id,
-        targetStatus,
-        resolutionNotes,
-        'Dilshan Samarajeewa (Chief Administrator)'
-      );
+      if (targetStatus === 'Completed') {
+        await complaintService.approveResolution(activeComplaint.id, resolutionNotes);
+      } else if (targetStatus === 'Dismissed') {
+        await complaintService.rejectResolution(activeComplaint.id, resolutionNotes);
+      } else if (targetStatus === 'Reopened') {
+        await complaintService.reopenComplaint(activeComplaint.id, resolutionNotes);
+      } else {
+        await complaintService.updateComplaintStatus(activeComplaint.id, targetStatus, resolutionNotes);
+      }
       setResolutionModalOpen(false);
       loadComplaints();
     } catch (err) {
@@ -78,7 +110,7 @@ export const ComplaintsManagement = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {['All', 'Submitted', 'Under Investigation', 'Resolved', 'Dismissed'].map((status) => (
+          {['All', 'Submitted', 'Received', 'Processing', 'Resolution Submitted', 'Verification', 'Completed', 'Reopened', 'Dismissed'].map((status) => (
             <button
               key={status}
               type="button"
@@ -163,7 +195,10 @@ export const ComplaintsManagement = () => {
       {activeComplaint && (
         <Modal
           isOpen={resolutionModalOpen}
-          onClose={() => setResolutionModalOpen(false)}
+          onClose={() => {
+            setResolutionModalOpen(false);
+            setActiveComplaint(null);
+          }}
           title={`Grievance Arbitration: ${activeComplaint.complaintNumber}`}
           subtitle={`Filed regarding ${activeComplaint.targetName}`}
           maxWidth="max-w-lg"
@@ -188,6 +223,38 @@ export const ComplaintsManagement = () => {
                   {activeComplaint.description}
                 </p>
               </div>
+              {activeComplaint.evidence?.length > 0 && (
+                <div>
+                  <span className="text-[#647168]">Supporting evidence:</span>
+                  {evidenceLoading && (
+                    <p className="mt-2 text-[11px] text-[#647168]">Loading evidence images...</p>
+                  )}
+                  <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {activeComplaint.evidence.map((evidence, index) => (
+                      <a
+                        key={`${evidence.objectPath}-${index}`}
+                        href={evidenceUrls[evidence.objectPath]}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-xl border border-[#E8D8C5] bg-white p-2 text-[11px] font-semibold text-[#09251C]"
+                      >
+                        {evidenceUrls[evidence.objectPath] ? (
+                          <img
+                            src={evidenceUrls[evidence.objectPath]}
+                            alt={`Complaint evidence ${index + 1} from ${evidence.uploadedByRole}`}
+                            className="mb-2 h-36 w-full rounded-lg border border-[#E8D8C5] object-cover"
+                          />
+                        ) : (
+                          <div className="mb-2 flex h-36 items-center justify-center rounded-lg border border-[#E8D8C5] bg-gray-50 text-[#647168]">
+                            Image unavailable
+                          </div>
+                        )}
+                        Evidence {index + 1} ({evidence.uploadedByRole})
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -197,9 +264,9 @@ export const ComplaintsManagement = () => {
                 onChange={(e) => setTargetStatus(e.target.value)}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:ring-1 focus:ring-[#09251C]"
               >
-                <option value="Under Investigation">Under Investigation</option>
-                <option value="Resolved">Resolved</option>
+                <option value="Completed">Approve Resolution</option>
                 <option value="Dismissed">Dismissed</option>
+                <option value="Reopened">Reopen Complaint</option>
               </select>
             </div>
 
@@ -218,7 +285,10 @@ export const ComplaintsManagement = () => {
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#E8D8C5]">
-              <Button variant="outline" size="sm" onClick={() => setResolutionModalOpen(false)}>
+              <Button variant="outline" size="sm" onClick={() => {
+                setResolutionModalOpen(false);
+                setActiveComplaint(null);
+              }}>
                 Cancel
               </Button>
               <Button type="submit" variant="primary" size="sm" loading={actionLoading}>

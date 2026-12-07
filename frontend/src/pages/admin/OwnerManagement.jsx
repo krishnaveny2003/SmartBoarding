@@ -15,6 +15,7 @@ export const OwnerManagement = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [targetOwner, setTargetOwner] = useState(null);
   const [reason, setReason] = useState('');
+  const [suspensionDays, setSuspensionDays] = useState(30);
   const [actionLoading, setActionLoading] = useState(false);
 
   const loadOwners = async () => {
@@ -48,7 +49,7 @@ export const OwnerManagement = () => {
     }
 
     try {
-      await adminService.toggleOwnerStatus(targetOwner.id, newStatus, reason);
+      await adminService.toggleOwnerStatus(targetOwner.id, newStatus, reason, newStatus === 'Suspended' ? suspensionDays : null);
       setDialogOpen(false);
       loadOwners();
     } catch (err) {
@@ -147,6 +148,16 @@ export const OwnerManagement = () => {
                   </td>
                   <td className="py-4 px-6">
                     <Badge status={own.status} />
+                    {own.suspensionUntil && (
+                      <div className="mt-1 text-[10px] text-rose-700">
+                        Until {new Date(own.suspensionUntil).toLocaleString()}
+                      </div>
+                    )}
+                    {own.complaintWarningAt && (
+                      <div className="mt-1 text-[10px] text-amber-700">
+                        Complaint warning{own.complaintWarningExplanation ? ' — explanation submitted' : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="py-4 px-6 text-right">
                     <button
@@ -193,6 +204,19 @@ export const OwnerManagement = () => {
               rows={3}
               className="w-full mt-1 p-2 text-sm rounded-lg border border-[#E8D8C5] focus:outline-none focus:ring-1 focus:ring-[#09251C]"
               required
+            />
+          </label>
+        )}
+        {targetOwner?.status === 'Active' && (
+          <label className="block mt-3">
+            <span className="text-xs font-semibold text-[#09251C]">Temporary suspension duration (days)</span>
+            <input
+              type="number"
+              min={1}
+              max={3650}
+              value={suspensionDays}
+              onChange={(event) => setSuspensionDays(Number(event.target.value))}
+              className="w-full mt-1 p-2 text-sm rounded-lg border border-[#E8D8C5]"
             />
           </label>
         )}

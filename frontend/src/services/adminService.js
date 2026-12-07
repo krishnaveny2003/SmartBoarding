@@ -21,8 +21,12 @@ export const adminService = {
     return (await api.get('/admin/owners', { params: filters })).data;
   },
 
-  async toggleOwnerStatus(ownerId, newStatus, reason = '') {
-    return (await api.put(`/admin/owners/${ownerId}/status`, { status: newStatus, reason })).data;
+  async toggleOwnerStatus(ownerId, newStatus, reason = '', suspensionDays = null) {
+    return (await api.put(`/admin/owners/${ownerId}/status`, {
+      status: newStatus,
+      reason,
+      suspensionDays,
+    })).data;
   },
 
   async getProperties(filters = {}) {
@@ -48,6 +52,7 @@ export const adminService = {
   async getAuditLogs() {
     return (await api.get('/admin/audit-logs')).data;
   },
+
 };
 
 export default adminService;

@@ -4,6 +4,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,6 +14,7 @@ import com.example.smartboarding.owner.dto.OwnerDashboardResponse;
 import com.example.smartboarding.security.UserPrincipal;
 import com.example.smartboarding.user.dto.ProfileUpdateRequest;
 import com.example.smartboarding.user.dto.UserProfileResponse;
+import com.example.smartboarding.owner.dto.OwnerWarningExplanationRequest;
 
 import jakarta.validation.Valid;
 
@@ -47,5 +49,13 @@ public class OwnerController {
 			@Valid @RequestBody ProfileUpdateRequest request) {
 		return ResponseEntity.ok(ApiResponse.success(
 				"Owner profile updated", ownerService.updateProfile(principal, request)));
+	}
+
+	@PostMapping("/complaints/warning-explanation")
+	public ResponseEntity<ApiResponse<Void>> submitWarningExplanation(
+			@AuthenticationPrincipal UserPrincipal principal,
+			@Valid @RequestBody OwnerWarningExplanationRequest request) {
+		ownerService.submitWarningExplanation(principal, request);
+		return ResponseEntity.ok(ApiResponse.success("Complaint warning explanation submitted", null));
 	}
 }

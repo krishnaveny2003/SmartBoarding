@@ -4,8 +4,15 @@ import java.util.Locale;
 
 public enum ComplaintStatus {
 	SUBMITTED,
+	COMPLAINT_RECEIVED,
+	RECEIVED,
 	UNDER_REVIEW,
+	PROCESSING,
+	RESOLUTION_SUBMITTED,
+	VERIFICATION,
 	RESOLVED,
+	COMPLETED,
+	REOPENED,
 	REJECTED;
 
 	public static ComplaintStatus fromInput(String value) {
@@ -14,9 +21,13 @@ public enum ComplaintStatus {
 		}
 		var normalized = value.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
 		return switch (normalized) {
-			case "SUBMITTED", "OPEN" -> SUBMITTED;
-			case "UNDER_REVIEW", "UNDER_INVESTIGATION" -> UNDER_REVIEW;
-			case "RESOLVED" -> RESOLVED;
+			case "SUBMITTED", "COMPLAINT_SUBMITTED", "OPEN" -> SUBMITTED;
+			case "RECEIVED", "COMPLAINT_RECEIVED" -> RECEIVED;
+			case "UNDER_REVIEW", "UNDER_INVESTIGATION", "PROCESSING" -> PROCESSING;
+			case "RESOLUTION_SUBMITTED" -> RESOLUTION_SUBMITTED;
+			case "VERIFICATION" -> VERIFICATION;
+			case "RESOLVED", "COMPLETED" -> COMPLETED;
+			case "REOPENED" -> REOPENED;
 			case "REJECTED", "DISMISSED" -> REJECTED;
 			default -> throw new IllegalArgumentException("Choose a supported complaint status.");
 		};
@@ -25,8 +36,12 @@ public enum ComplaintStatus {
 	public String toFrontend() {
 		return switch (this) {
 			case SUBMITTED -> "Submitted";
-			case UNDER_REVIEW -> "Under Investigation";
-			case RESOLVED -> "Resolved";
+			case COMPLAINT_RECEIVED, RECEIVED -> "Received";
+			case UNDER_REVIEW, PROCESSING -> "Processing";
+			case RESOLUTION_SUBMITTED -> "Resolution Submitted";
+			case VERIFICATION -> "Verification";
+			case RESOLVED, COMPLETED -> "Completed";
+			case REOPENED -> "Reopened";
 			case REJECTED -> "Dismissed";
 		};
 	}

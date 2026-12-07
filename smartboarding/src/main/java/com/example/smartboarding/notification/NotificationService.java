@@ -52,6 +52,30 @@ public class NotificationService {
 		return repository.save(record);
 	}
 
+	public NotificationRecord createComplaint(
+			ObjectId recipientId,
+			NotificationType type,
+			String title,
+			String message,
+			ObjectId complaintId,
+			String link) {
+		var record = new NotificationRecord();
+		record.setUserId(recipientId);
+		record.setType(type);
+		record.setTitle(title);
+		record.setMessage(message);
+		record.setRelatedComplaintId(complaintId);
+		record.setRead(false);
+		record.setCategory("Complaint");
+		record.setLink(link);
+		record.setCreatedAt(Instant.now());
+		return repository.save(record);
+	}
+
+	public boolean hasComplaintWarning(ObjectId ownerId) {
+		return repository.existsByUserIdAndTitle(ownerId, "Complaint accountability warning");
+	}
+
 	public List<NotificationRecordResponse> list(UserPrincipal principal, boolean unreadOnly) {
 		var userId = requireUser(principal);
 		var records = unreadOnly

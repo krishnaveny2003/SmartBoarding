@@ -220,6 +220,10 @@ export const OwnerDashboard = () => {
               <div className="mt-1 font-semibold text-[#09251C]">{registrationProperty.address}</div>
             </div>
             <div>
+              <div className="text-[10px] uppercase font-bold text-[#647168]">Area</div>
+              <div className="mt-1 font-semibold text-[#09251C]">{registrationProperty.area || 'Not specified'}</div>
+            </div>
+            <div>
               <div className="text-[10px] uppercase font-bold text-[#647168]">City / area</div>
               <div className="mt-1 font-semibold text-[#09251C]">{registrationProperty.city || 'Not specified'}</div>
             </div>
