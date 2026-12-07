@@ -198,9 +198,28 @@ public class PropertyService {
 		var propertyName = originalProperty == null
 				? firstNonBlank(ownerProfile.getRegistrationPropertyName(), request.name())
 				: originalProperty.getPropertyName();
-		var address = originalProperty == null
-				? firstNonBlank(ownerProfile.getRegistrationPropertyAddress(), request.address())
-				: originalProperty.getAddress();
+		var area = originalProperty == null
+				? firstNonBlank(request.area(), ownerProfile.getRegistrationPropertyArea())
+				: firstNonBlank(originalProperty.getArea(),
+						firstNonBlank(request.area(), ownerProfile.getRegistrationPropertyArea()));
+		if (!PropertyArea.isValid(area)) {
+			throw new IllegalArgumentException("Select a valid property area.");
+		}
+		var buildingNumber = originalProperty == null
+				? firstNonBlank(ownerProfile.getRegistrationPropertyBuildingNumber(), request.buildingNumber())
+				: firstNonBlank(originalProperty.getBuildingNumber(),
+						firstNonBlank(ownerProfile.getRegistrationPropertyBuildingNumber(), request.buildingNumber()));
+		var streetName = originalProperty == null
+				? firstNonBlank(ownerProfile.getRegistrationPropertyStreetName(), request.streetName())
+				: firstNonBlank(originalProperty.getStreetName(),
+						firstNonBlank(ownerProfile.getRegistrationPropertyStreetName(), request.streetName()));
+		var legacyAddress = originalProperty == null
+				? ownerProfile.getRegistrationPropertyAddress() : originalProperty.getAddress();
+		var address = buildingNumber != null && !buildingNumber.isBlank()
+				&& streetName != null && !streetName.isBlank()
+						? PropertyArea.formatAddress(buildingNumber, streetName, area)
+						: cleanRequired(legacyAddress);
+		var city = PropertyArea.cityFor(area);
 		var genderCategory = firstNonBlank(
 				ownerProfile.getRegistrationPropertyGender(), request.genderCategory());
 		if (originalProperty != null) {
@@ -208,13 +227,21 @@ public class PropertyService {
 					? null : originalProperty.getGenderType().toFrontend();
 		}
 		var latitude = originalProperty != null
-				? originalProperty.getLatitude()
+				&& originalProperty.getLatitude() != null
+						? originalProperty.getLatitude()
 				: ownerProfile.getRegistrationPropertyLatitude() == null
 						? request.latitude() : ownerProfile.getRegistrationPropertyLatitude();
 		var longitude = originalProperty != null
-				? originalProperty.getLongitude()
+				&& originalProperty.getLongitude() != null
+						? originalProperty.getLongitude()
 				: ownerProfile.getRegistrationPropertyLongitude() == null
 						? request.longitude() : ownerProfile.getRegistrationPropertyLongitude();
+		if (latitude == null || longitude == null) {
+			throw new IllegalArgumentException("Select the exact property location on the map.");
+		}
+		var campusDistanceKm = UniversityDistanceCalculator.distanceKm(latitude, longitude);
+		var presetReferenceName = PropertyArea.referenceNameFor(area);
+		var distanceDisplay = UniversityDistanceCalculator.formatNote(presetReferenceName, campusDistanceKm);
 		var propertyId = new ObjectId();
 		var now = Instant.now();
 		var property = new Property();
@@ -224,18 +251,21 @@ public class PropertyService {
 		property.setPropertyType(propertyType);
 		property.setDescription(originalProperty == null
 				? cleanOptional(request.description()) : originalProperty.getDescription());
-		property.setAddress(cleanRequired(address));
-		property.setCity(originalProperty == null
-				? cleanOptional(request.city()) : originalProperty.getCity());
+		property.setAddress(address);
+		property.setBuildingNumber(cleanOptional(buildingNumber));
+		property.setStreetName(cleanOptional(streetName));
+		property.setArea(area);
+		property.setCity(city);
+		property.setPresetReferenceName(presetReferenceName);
 		property.setNearestUniversity(originalProperty == null
 				? cleanOptional(request.nearestUniversity()) : originalProperty.getNearestUniversity());
 		property.setGenderType(GenderPreference.fromFrontend(genderCategory));
 		property.setMonthlyRent(originalProperty == null ? request.monthlyPrice() : originalProperty.getMonthlyRent());
 		property.setDepositAmount(
 				originalProperty == null ? request.depositAmount() : originalProperty.getDepositAmount());
-		property.setDistanceKm(originalProperty == null ? request.distanceKm() : originalProperty.getDistanceKm());
-		property.setDistanceDisplay(originalProperty == null
-				? cleanOptional(request.distanceDisplay()) : originalProperty.getDistanceDisplay());
+		property.setDistanceKm(campusDistanceKm);
+		property.setDistanceDisplay(distanceDisplay);
+		property.setDistanceCalculationType(UniversityDistanceCalculator.CALCULATION_TYPE);
 		property.setLatitude(latitude);
 		property.setLongitude(longitude);
 		property.setAmenities(amenities);
@@ -470,7 +500,12 @@ public class PropertyService {
 				property.getModerationReviewedBy() == null
 						? null : property.getModerationReviewedBy().toHexString(),
 				property.getModerationReviewedAt(),
-				includeOwnerPhone && owner != null ? owner.getEmail() : null);
+				includeOwnerPhone && owner != null ? owner.getEmail() : null,
+				property.getArea(),
+				property.getBuildingNumber(),
+				property.getStreetName(),
+				property.getPresetReferenceName(),
+				property.getDistanceCalculationType());
 	}
 
 	private List<Property> applyFilters(

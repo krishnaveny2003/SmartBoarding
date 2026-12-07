@@ -1,6 +1,8 @@
 package com.example.smartboarding.complaint;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.bson.types.ObjectId;
 import org.springframework.data.annotation.Id;
@@ -30,6 +32,12 @@ public class StudentComplaint {
 	private Instant createdAt;
 	private Instant updatedAt;
 	private Instant resolvedAt;
+	private String investigationNotes;
+	private String adminRemarks;
+	private String studentResolutionFeedback;
+	private Instant studentVerifiedAt;
+	private List<ComplaintEvidence> evidence = new ArrayList<>();
+	private List<ComplaintStatusHistory> statusHistory = new ArrayList<>();
 
 	public String getId() { return id; }
 	public void setId(String id) { this.id = id; }
@@ -73,4 +81,16 @@ public class StudentComplaint {
 	public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 	public Instant getResolvedAt() { return resolvedAt; }
 	public void setResolvedAt(Instant resolvedAt) { this.resolvedAt = resolvedAt; }
+	public String getInvestigationNotes() { return investigationNotes; }
+	public void setInvestigationNotes(String investigationNotes) { this.investigationNotes = investigationNotes; }
+	public String getAdminRemarks() { return adminRemarks; }
+	public void setAdminRemarks(String adminRemarks) { this.adminRemarks = adminRemarks; }
+	public String getStudentResolutionFeedback() { return studentResolutionFeedback; }
+	public void setStudentResolutionFeedback(String studentResolutionFeedback) { this.studentResolutionFeedback = studentResolutionFeedback; }
+	public Instant getStudentVerifiedAt() { return studentVerifiedAt; }
+	public void setStudentVerifiedAt(Instant studentVerifiedAt) { this.studentVerifiedAt = studentVerifiedAt; }
+	public List<ComplaintEvidence> getEvidence() { return evidence; }
+	public void setEvidence(List<ComplaintEvidence> evidence) { this.evidence = evidence == null ? new ArrayList<>() : new ArrayList<>(evidence); }
+	public List<ComplaintStatusHistory> getStatusHistory() { return statusHistory; }
+	public void setStatusHistory(List<ComplaintStatusHistory> statusHistory) { this.statusHistory = statusHistory == null ? new ArrayList<>() : new ArrayList<>(statusHistory); }
 }

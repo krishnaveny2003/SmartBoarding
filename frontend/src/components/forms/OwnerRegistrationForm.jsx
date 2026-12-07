@@ -3,12 +3,20 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import verificationService from '../../services/verificationService';
 import paymentService from '../../services/paymentService';
-import { PROPERTY_TYPES } from '../../constants';
+import {
+  KELANIYA_UNIVERSITY,
+  PROPERTY_AREAS,
+  PROPERTY_AREA_PRESETS,
+  PROPERTY_TYPES,
+} from '../../constants';
 import {
   clearOwnerRegistrationDraft,
   loadOwnerRegistrationDraft,
   saveOwnerRegistrationDraft,
 } from '../../utils/ownerRegistrationDraft';
+import { formatPropertyAddress, getCityForArea } from '../../utils/propertyAddress';
+import { getCampusProximityNote } from '../../utils/campusProximity';
+import PropertyLocationMap from '../maps/PropertyLocationMap';
 import {
   Building,
   Upload,
@@ -34,8 +42,6 @@ export const OwnerRegistrationForm = () => {
   const [searchParams] = useSearchParams();
   const resumedEmail = searchParams.get('email') || '';
   const resumeAfterPayment = searchParams.get('payment') === 'success' && Boolean(resumedEmail);
-  const defaultLatitude = 6.9744;
-  const defaultLongitude = 79.9161;
 
   // 4-step wizard: personal details, property verification, account setup, review
   const [currentStep, setCurrentStep] = useState(resumeAfterPayment ? 2 : 1);
@@ -57,14 +63,15 @@ export const OwnerRegistrationForm = () => {
     propertyName: '',
     propertyType: '',
     accommodationGender: '',
-    propertyAddress: '',
+    buildingNumber: '',
+    streetName: '',
+    area: '',
     propertyDescription: '',
     electricityBillNumber: '',
     documentUrl: '',
     houseDeedUrl: '',
-    latitude: defaultLatitude,
-    longitude: defaultLongitude,
-    locationMap: '',
+    latitude: '',
+    longitude: '',
 
     // O3 - Account Setup
     username: '',
@@ -85,14 +92,71 @@ export const OwnerRegistrationForm = () => {
   const [showTermsExpanded, setShowTermsExpanded] = useState(false);
   const [verificationSubmissionError, setVerificationSubmissionError] = useState('');
   const uploadedEvidence = useRef({});
-  const mapLatitude = Number(formData.latitude);
-  const mapLongitude = Number(formData.longitude);
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
+  const [coordinateInputsEdited, setCoordinateInputsEdited] = useState({
+    latitude: false,
+    longitude: false,
+  });
+  const mapLatitude = formData.latitude === '' ? Number.NaN : Number(formData.latitude);
+  const mapLongitude = formData.longitude === '' ? Number.NaN : Number(formData.longitude);
   const hasValidMapCoordinates = Number.isFinite(mapLatitude)
     && Number.isFinite(mapLongitude)
     && mapLatitude >= -90
     && mapLatitude <= 90
     && mapLongitude >= -180
     && mapLongitude <= 180;
+  const propertyCity = getCityForArea(formData.area);
+  const formattedPropertyAddress = formatPropertyAddress(formData);
+  const selectedPreset = PROPERTY_AREA_PRESETS[formData.area];
+  const mapPosition = hasValidMapCoordinates
+    ? { latitude: mapLatitude, longitude: mapLongitude }
+    : null;
+  const mapCenter = mapPosition
+    ? [mapPosition.latitude, mapPosition.longitude]
+    : selectedPreset?.point
+      ? [selectedPreset.point.latitude, selectedPreset.point.longitude]
+      : [KELANIYA_UNIVERSITY.lat, KELANIYA_UNIVERSITY.lng];
+  const campusProximityNote = getCampusProximityNote({
+    area: formData.area,
+    latitude: mapLatitude,
+    longitude: mapLongitude,
+    exactLocation: locationConfirmed,
+  });
+
+  const handleAreaSelect = (area) => {
+    const preset = PROPERTY_AREA_PRESETS[area];
+    setLocationConfirmed(false);
+    setCoordinateInputsEdited({ latitude: false, longitude: false });
+    setFormData((previous) => ({
+      ...previous,
+      area,
+      latitude: preset?.point?.latitude ?? '',
+      longitude: preset?.point?.longitude ?? '',
+    }));
+  };
+
+  const handleMapPositionChange = ({ latitude, longitude }) => {
+    setFormData((previous) => ({
+      ...previous,
+      latitude: Number(latitude.toFixed(7)),
+      longitude: Number(longitude.toFixed(7)),
+    }));
+    setCoordinateInputsEdited({ latitude: true, longitude: true });
+    setLocationConfirmed(true);
+  };
+
+  const handleCoordinateInput = (field, value) => {
+    const nextEdited = { ...coordinateInputsEdited, [field]: true };
+    const latitudeText = field === 'latitude' ? value : String(formData.latitude);
+    const longitudeText = field === 'longitude' ? value : String(formData.longitude);
+    const nextLatitude = latitudeText.trim() === '' ? Number.NaN : Number(latitudeText);
+    const nextLongitude = longitudeText.trim() === '' ? Number.NaN : Number(longitudeText);
+    const validPair = Number.isFinite(nextLatitude) && nextLatitude >= -90 && nextLatitude <= 90
+      && Number.isFinite(nextLongitude) && nextLongitude >= -180 && nextLongitude <= 180;
+    setFormData((previous) => ({ ...previous, [field]: value }));
+    setCoordinateInputsEdited(nextEdited);
+    setLocationConfirmed(validPair && nextEdited.latitude && nextEdited.longitude);
+  };
 
   // File upload change handlers
   const handleFileUpload = (e, field, setPreview, setFile) => {
@@ -168,12 +232,18 @@ export const OwnerRegistrationForm = () => {
       if (
         !formData.propertyName ||
         !formData.accommodationGender ||
-        !formData.propertyAddress ||
+        !formData.area ||
+        !formData.buildingNumber.trim() ||
+        !formData.streetName.trim() ||
         !formData.propertyDescription.trim() ||
         !formData.electricityBillNumber ||
         !billFile
       ) {
-        setError('Complete the property details and select a utility bill image before continuing.');
+        setError('Select an area, enter the building number and street name, complete the property details, and select a utility bill image before continuing.');
+        return;
+      }
+      if (!hasValidMapCoordinates || !locationConfirmed) {
+        setError('Select an area reference, then click the exact property location or drag the marker before continuing.');
         return;
       }
       setCurrentStep(3);
@@ -211,6 +281,16 @@ export const OwnerRegistrationForm = () => {
       setError('Select a utility bill image before submitting your registration.');
       return;
     }
+    if (!formData.area || !formData.buildingNumber.trim() || !formData.streetName.trim()) {
+      setCurrentStep(2);
+      setError('Select an area and enter the house/building number and street name before submitting.');
+      return;
+    }
+    if (!hasValidMapCoordinates || !locationConfirmed) {
+      setCurrentStep(2);
+      setError('Select the exact property location on the map before submitting.');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -228,15 +308,18 @@ export const OwnerRegistrationForm = () => {
             password: formData.password,
             phone: formData.phone,
             nic: formData.nic,
-            address: formData.permanentAddress || formData.propertyAddress,
+            address: formData.permanentAddress || formattedPropertyAddress,
             propertyName: formData.propertyName,
             propertyType: formData.propertyType,
             accommodationGender: formData.accommodationGender,
-            propertyAddress: formData.propertyAddress,
+            propertyAddress: formattedPropertyAddress,
+            buildingNumber: formData.buildingNumber.trim(),
+            streetName: formData.streetName.trim(),
+            area: formData.area,
             latitude: Number(formData.latitude),
             longitude: Number(formData.longitude),
             propertyDescription: formData.propertyDescription.trim(),
-            distanceDisplay: formData.locationMap.trim(),
+            distanceDisplay: campusProximityNote,
           });
         } catch (registrationError) {
           if (registrationError.response?.status !== 503) throw registrationError;
@@ -696,16 +779,72 @@ export const OwnerRegistrationForm = () => {
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-[#09251C] mb-1">
+                Area *
+              </label>
+              <select
+                required
+                value={formData.area}
+                onChange={(event) => handleAreaSelect(event.target.value)}
+                className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
+              >
+                <option value="">Select your area</option>
+                {PROPERTY_AREAS.map((area) => (
+                  <option key={area} value={area}>{area}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-[#09251C] mb-1">
                 Property Address *
               </label>
-              <input
-                type="text"
-                required
-                value={formData.propertyAddress}
-                onChange={(e) => setFormData({ ...formData, propertyAddress: e.target.value })}
-                placeholder="e.g. No. 42/3, Kandy Road, Dalugama, Kelaniya"
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-[#647168]">
+                  House / Building Number *
+                  <input
+                    type="text"
+                    required
+                    maxLength={80}
+                    value={formData.buildingNumber}
+                    onChange={(event) => setFormData({ ...formData, buildingNumber: event.target.value })}
+                    placeholder="e.g. No. 42/3"
+                    className="mt-1 w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-[#647168]">
+                  Street Name *
+                  <input
+                    type="text"
+                    required
+                    maxLength={160}
+                    value={formData.streetName}
+                    onChange={(event) => setFormData({ ...formData, streetName: event.target.value })}
+                    placeholder="e.g. Kandy Road"
+                    className="mt-1 w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-[#647168]">
+                  Area
+                  <input
+                    type="text"
+                    readOnly
+                    value={formData.area}
+                    className="mt-1 w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] text-[#647168]"
+                  />
+                </label>
+                <label className="block text-xs font-semibold text-[#647168]">
+                  City / Town
+                  <input
+                    type="text"
+                    readOnly
+                    value={propertyCity}
+                    className="mt-1 w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] text-[#647168]"
+                  />
+                </label>
+              </div>
+              <p className="mt-2 text-[11px] text-[#647168]">
+                Formatted address: {formattedPropertyAddress || 'Select an area and enter the address details.'}
+              </p>
             </div>
 
             <div className="sm:col-span-2">
@@ -849,60 +988,65 @@ export const OwnerRegistrationForm = () => {
                 </a>
               </div>
 
-              {/* Live OpenStreetMap iframe preview */}
+              {/* Interactive OpenStreetMap preview */}
               <div className="rounded-2xl overflow-hidden border border-[#E8D8C5] bg-gray-100 shadow-inner relative h-60">
-                {hasValidMapCoordinates ? (
-                  <iframe
-                    title="Property Location OpenStreetMap"
-                    width="100%"
-                    height="100%"
-                    frameBorder="0"
-                    scrolling="no"
-                    marginHeight="0"
-                    marginWidth="0"
-                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${mapLongitude - 0.008}%2C${mapLatitude - 0.006}%2C${mapLongitude + 0.008}%2C${mapLatitude + 0.006}&layer=mapnik&marker=${mapLatitude}%2C${mapLongitude}`}
-                    className="w-full h-full"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs text-[#647168]">
-                    Enter valid latitude and longitude to preview the map.
-                  </div>
-                )}
+                <PropertyLocationMap
+                  center={mapCenter}
+                  position={mapPosition}
+                  onPositionChange={handleMapPositionChange}
+                />
               </div>
 
-              {/* Quick University of Kelaniya Area Presets */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] text-[#647168] font-medium">Quick Pin Presets (Kelaniya):</span>
-                {[
-                  { label: '🏫 Kelaniya Main Campus', lat: 6.9744, lng: 79.9161, desc: 'Dalugama, 300m to Kelaniya Main Gate' },
-                  { label: '📍 Dalugama Junction', lat: 6.9712, lng: 79.9142, desc: 'Dalugama Junction, 500m to University' },
-                  { label: '🛍️ Kiribathgoda Town', lat: 6.9805, lng: 79.9272, desc: 'Kiribathgoda Town, 1.2km to Campus' },
-                  { label: '🌿 Wedamulla', lat: 6.9690, lng: 79.9080, desc: 'Wedamulla, 800m to Science Faculty' },
-                ].map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => setFormData({ ...formData, latitude: preset.lat, longitude: preset.lng, locationMap: preset.desc })}
-                    className={`px-2.5 py-1 text-[11px] rounded-lg border transition-all cursor-pointer ${
-                      formData.latitude === preset.lat && formData.longitude === preset.lng
-                        ? 'bg-[#09251C] text-[#A55704] border-[#09251C] font-bold shadow-2xs'
-                        : 'bg-white text-[#09251C] border-gray-200 hover:bg-gray-50'
-                    }`}
+              {selectedPreset?.point ? (
+                <p className="text-[11px] text-[#647168]">
+                  {locationConfirmed
+                    ? `${formData.area} property marker selected.`
+                    : `${selectedPreset.referenceName} is an approximate area reference, not the exact property location.`}
+                  {' '}Drag the marker or click the map to set the exact boarding location.
+                  {' '}Source: {selectedPreset.source}.
+                </p>
+              ) : formData.area ? (
+                <p role="status" className="text-[11px] text-amber-800">
+                  {selectedPreset?.unavailableReason || 'No verified area reference point is configured.'}
+                  {' '}Select the exact property location directly on the map.
+                </p>
+              ) : (
+                <p className="text-[11px] text-[#647168]">
+                  Select an area to load its approximate reference point, then refine the marker to the exact property location.
+                </p>
+              )}
+
+              {/* Area-based OSM presets */}
+              <div className="pt-1">
+                <label className="block text-[11px] text-[#647168] font-medium">
+                  Quick Pin Presets (Kelaniya)
+                  <select
+                    value={formData.area}
+                    onChange={(event) => handleAreaSelect(event.target.value)}
+                    className="mt-1 w-full sm:max-w-sm px-3 py-2 text-xs rounded-xl border border-[#E8D8C5] bg-[#F8EADC] text-[#09251C] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#09251C]"
                   >
-                    {preset.label}
-                  </button>
-                ))}
+                    <option value="">Select an area preset</option>
+                    {PROPERTY_AREAS.map((area) => {
+                      const preset = PROPERTY_AREA_PRESETS[area];
+                      return (
+                        <option key={area} value={area}>
+                          {area}{preset.point ? ' (approximate reference)' : ' (reference point unavailable)'}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
               </div>
 
-              {/* Coordinates and Proximity fields */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              {/* Coordinates, selected area, and proximity */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 pt-1">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#647168] mb-1">Latitude</label>
                   <input
                     type="number"
-                    step="0.0001"
+                    step="0.0000001"
                     value={formData.latitude}
-                    onChange={(e) => setFormData({ ...formData, latitude: parseFloat(e.target.value) || 6.9744 })}
+                    onChange={(event) => handleCoordinateInput('latitude', event.target.value)}
                     className="w-full px-3 py-1.5 text-xs rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#09251C]"
                   />
                 </div>
@@ -910,20 +1054,39 @@ export const OwnerRegistrationForm = () => {
                   <label className="block text-[11px] font-semibold text-[#647168] mb-1">Longitude</label>
                   <input
                     type="number"
-                    step="0.0001"
+                    step="0.0000001"
                     value={formData.longitude}
-                    onChange={(e) => setFormData({ ...formData, longitude: parseFloat(e.target.value) || 79.9161 })}
+                    onChange={(event) => handleCoordinateInput('longitude', event.target.value)}
                     className="w-full px-3 py-1.5 text-xs rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#09251C]"
                   />
                 </div>
                 <div>
+                  <label className="block text-[11px] font-semibold text-[#647168] mb-1">Selected Area</label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={formData.area}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-[#E8D8C5] bg-[#F8EADC] text-[#647168]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#647168] mb-1">Preset Reference Point</label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={selectedPreset?.point ? selectedPreset.referenceName : ''}
+                    placeholder={formData.area ? 'Not configured' : 'Select an area'}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-[#E8D8C5] bg-[#F8EADC] text-[#647168]"
+                  />
+                </div>
+                <div className="sm:col-span-2 xl:col-span-4">
                   <label className="block text-[11px] font-semibold text-[#647168] mb-1">Campus Proximity Note</label>
                   <input
                     type="text"
-                    value={formData.locationMap}
-                    onChange={(e) => setFormData({ ...formData, locationMap: e.target.value })}
-                    placeholder="e.g. Dalugama, 600m to University"
-                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#09251C]"
+                    readOnly
+                    value={campusProximityNote}
+                    placeholder="Select a location to calculate approximate straight-line distance"
+                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-[#E8D8C5] bg-[#F8EADC] text-[#647168]"
                   />
                 </div>
               </div>
@@ -1134,7 +1297,7 @@ export const OwnerRegistrationForm = () => {
             <div className="rounded-xl border border-[#E8D8C5] bg-[#F8EADC] p-3 sm:col-span-2">
               <span className="block text-[#647168]">Property</span>
               <strong className="text-[#09251C]">{formData.propertyName}</strong>
-              <span className="block text-[#647168]">{formData.propertyAddress}</span>
+              <span className="block text-[#647168]">{formattedPropertyAddress}</span>
             </div>
           </div>
 

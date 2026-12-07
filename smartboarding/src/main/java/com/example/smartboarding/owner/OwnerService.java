@@ -10,6 +10,8 @@ import com.example.smartboarding.user.UserRole;
 import com.example.smartboarding.user.UserService;
 import com.example.smartboarding.user.dto.ProfileUpdateRequest;
 import com.example.smartboarding.user.dto.UserProfileResponse;
+import com.example.smartboarding.owner.dto.OwnerWarningExplanationRequest;
+import java.time.Instant;
 
 @Service
 public class OwnerService {
@@ -31,6 +33,18 @@ public class OwnerService {
 		var ownerId = requireOwner(principal);
 		requireOwnerProfile(ownerId);
 		return userService.updateProfile(ownerId.toHexString(), request);
+	}
+
+	public void submitWarningExplanation(UserPrincipal principal, OwnerWarningExplanationRequest request) {
+		var ownerId = requireOwner(principal);
+		var profile = ownerProfileRepository.findByUserId(ownerId).orElseThrow(UserNotFoundException::new);
+		if (profile.getComplaintWarningAt() == null) {
+			throw new IllegalArgumentException("There is no complaint warning to appeal or explain.");
+		}
+		profile.setComplaintWarningExplanation(request.explanation().trim());
+		profile.setComplaintWarningExplanationAt(Instant.now());
+		profile.setUpdatedAt(Instant.now());
+		ownerProfileRepository.save(profile);
 	}
 
 	private ObjectId requireOwner(UserPrincipal principal) {

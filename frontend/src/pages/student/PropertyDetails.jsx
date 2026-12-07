@@ -371,6 +371,9 @@ export const PropertyDetails = () => {
               <MapPin className="w-4 h-4 text-[#A55704] shrink-0" />
               <span>{property.address}</span>
             </div>
+            {property.area && (
+              <p className="text-xs font-semibold text-[#647168]">Area: {property.area}</p>
+            )}
 
             <div className="pt-4 border-t border-gray-100">
               <h4 className="text-xs font-bold text-[#647168] uppercase tracking-wider mb-2">Description</h4>
@@ -399,7 +402,10 @@ export const PropertyDetails = () => {
               )}
               <div className="p-3.5 rounded-2xl bg-[#F8EADC] border border-[#E8D8C5] text-center">
                 <div className="text-[10px] uppercase font-bold text-[#647168]">Address</div>
-                <div className="text-sm font-extrabold text-[#09251C] mt-1">{property.address}, {property.city}</div>
+                <div className="text-sm font-extrabold text-[#09251C] mt-1">{property.address}</div>
+                {property.area && (
+                  <div className="text-xs font-semibold text-[#647168] mt-1">Area: {property.area}</div>
+                )}
               </div>
             </div>
 

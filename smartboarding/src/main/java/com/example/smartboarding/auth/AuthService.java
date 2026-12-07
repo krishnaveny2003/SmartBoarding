@@ -21,6 +21,7 @@ import com.example.smartboarding.auth.dto.ResetPasswordRequest;
 import com.example.smartboarding.auth.dto.StudentRegistrationRequest;
 import com.example.smartboarding.auth.dto.UserResponse;
 import com.example.smartboarding.auth.dto.VerifyOtpRequest;
+import com.example.smartboarding.property.PropertyArea;
 import com.example.smartboarding.property.PropertyService;
 import com.example.smartboarding.property.dto.PropertyCreateRequest;
 import com.example.smartboarding.audit.AuditService;
@@ -119,6 +120,8 @@ public class AuthService {
 		if (ownerProfileRepository.existsByNicNumberIgnoreCase(normalizedNic)) {
 			throw new OwnerAlreadyRegisteredException();
 		}
+		var propertyAddress = PropertyArea.formatAddress(
+				request.buildingNumber(), request.streetName(), request.area());
 		var user = createUser(
 				request.fullName(),
 				request.email(),
@@ -136,7 +139,10 @@ public class AuthService {
 		owner.setRegistrationPropertyName(cleanOptional(request.propertyName()));
 		owner.setRegistrationPropertyType(cleanOptional(request.propertyType()));
 		owner.setRegistrationPropertyGender(cleanOptional(request.accommodationGender()));
-		owner.setRegistrationPropertyAddress(cleanOptional(request.propertyAddress()));
+		owner.setRegistrationPropertyAddress(propertyAddress);
+		owner.setRegistrationPropertyBuildingNumber(request.buildingNumber().trim());
+		owner.setRegistrationPropertyStreetName(request.streetName().trim());
+		owner.setRegistrationPropertyArea(request.area());
 		owner.setRegistrationPropertyLatitude(request.latitude());
 		owner.setRegistrationPropertyLongitude(request.longitude());
 		owner.setVerificationStatus(OwnerVerificationStatus.PENDING);
@@ -164,7 +170,8 @@ public class AuthService {
 							null, null, request.propertyDescription(), null, null,
 							null, null, null, null,
 							null, request.distanceDisplay(), request.latitude(), request.longitude(),
-							List.of(), List.of(), List.of()),
+							List.of(), List.of(), List.of(), request.area(),
+							request.buildingNumber(), request.streetName()),
 					new UserPrincipal(user));
 		} catch (RuntimeException exception) {
 			ownerProfileRepository.delete(owner);

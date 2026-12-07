@@ -159,7 +159,6 @@ public class AdminPropertyService {
 		if (previousStatus != PropertyModerationStatus.PENDING) {
 			throw new PropertyModerationConflictException("Only a pending property can be reviewed.");
 		}
-
 		var pendingStatus = new Criteria().orOperator(
 				Criteria.where("moderationStatus").is(PropertyModerationStatus.PENDING.name()),
 				new Criteria().andOperator(

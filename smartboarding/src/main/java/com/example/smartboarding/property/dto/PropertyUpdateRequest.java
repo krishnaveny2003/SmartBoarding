@@ -8,6 +8,8 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import com.example.smartboarding.property.PropertyArea;
+
 public record PropertyUpdateRequest(
 		@Size(max = 160) String name,
 		@Size(max = 40) String propertyType,
@@ -25,19 +27,43 @@ public record PropertyUpdateRequest(
 		String status,
 		@Size(max = 12) List<@NotBlank @Size(max = 120) String> amenities,
 		List<Object> rooms,
-		List<String> images) {
+		List<String> images,
+		@jakarta.validation.constraints.Pattern(regexp = PropertyArea.VALIDATION_PATTERN) String area) {
+	public PropertyUpdateRequest(
+			String name,
+			String propertyType,
+			String description,
+			String address,
+			String city,
+			String nearestUniversity,
+			String genderCategory,
+			BigDecimal monthlyPrice,
+			BigDecimal depositAmount,
+			Double distanceKm,
+			String distanceDisplay,
+			Double latitude,
+			Double longitude,
+			String status,
+			List<String> amenities,
+			List<Object> rooms,
+			List<String> images) {
+		this(name, propertyType, description, address, city, nearestUniversity, genderCategory,
+				monthlyPrice, depositAmount, distanceKm, distanceDisplay, latitude, longitude,
+				status, amenities, rooms, images, null);
+	}
+
 	public boolean hasEditableFields() {
 		return name != null || propertyType != null || description != null || address != null || city != null
 				|| nearestUniversity != null || genderCategory != null || monthlyPrice != null
 				|| depositAmount != null || distanceKm != null || distanceDisplay != null
-				|| latitude != null || longitude != null || status != null || amenities != null;
+				|| latitude != null || longitude != null || status != null || amenities != null || area != null;
 	}
 
 	public boolean hasPropertyDetails() {
 		return name != null || propertyType != null || description != null || address != null || city != null
 				|| nearestUniversity != null || genderCategory != null || monthlyPrice != null
 				|| depositAmount != null || distanceKm != null || distanceDisplay != null
-				|| latitude != null || longitude != null;
+				|| latitude != null || longitude != null || area != null;
 	}
 
 	public boolean hasUnsupportedFeatures() {

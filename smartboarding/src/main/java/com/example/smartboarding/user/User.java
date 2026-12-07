@@ -42,6 +42,9 @@ public class User {
 	private Instant subscriptionExpiresAt;
 	private Instant createdAt;
 	private Instant updatedAt;
+	private String suspensionReason;
+	private Instant suspendedAt;
+	private Instant suspensionUntil;
 
 	public String getId() {
 		return id;
@@ -274,4 +277,11 @@ public class User {
 	public void setUpdatedAt(Instant updatedAt) {
 		this.updatedAt = updatedAt;
 	}
+
+	public String getSuspensionReason() { return suspensionReason; }
+	public void setSuspensionReason(String suspensionReason) { this.suspensionReason = suspensionReason; }
+	public Instant getSuspendedAt() { return suspendedAt; }
+	public void setSuspendedAt(Instant suspendedAt) { this.suspendedAt = suspendedAt; }
+	public Instant getSuspensionUntil() { return suspensionUntil; }
+	public void setSuspensionUntil(Instant suspensionUntil) { this.suspensionUntil = suspensionUntil; }
 }

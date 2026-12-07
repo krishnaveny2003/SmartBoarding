@@ -112,11 +112,27 @@ class PropertyServiceTests {
 		assertEquals("Hidden", result.status());
 		assertEquals(PROPERTY_ID, result.id());
 		assertEquals("BOARDING_HOUSE", result.propertyType());
+		assertEquals("Dalugama", result.area());
 		assertEquals("Student accommodation with study areas.", savedProperty.getValue().getDescription());
 		assertEquals("Kelaniya", savedProperty.getValue().getCity());
 		assertEquals("University of Kelaniya", savedProperty.getValue().getNearestUniversity());
 		assertEquals(new BigDecimal("25000"), savedProperty.getValue().getMonthlyRent());
 		assertEquals(new BigDecimal("10000"), savedProperty.getValue().getDepositAmount());
+		assertEquals("No. 45, Temple Road, Dalugama, Kelaniya", savedProperty.getValue().getAddress());
+		assertEquals("No. 45", savedProperty.getValue().getBuildingNumber());
+		assertEquals("Temple Road", savedProperty.getValue().getStreetName());
+		assertEquals("Kelaniya", savedProperty.getValue().getCity());
+		assertEquals(savedProperty.getValue().getAddress(), result.address());
+		assertEquals("No. 45", result.buildingNumber());
+		assertEquals("Temple Road", result.streetName());
+		assertEquals(6.9744, savedProperty.getValue().getLatitude());
+		assertEquals(79.9161, savedProperty.getValue().getLongitude());
+		assertEquals(0.0, savedProperty.getValue().getDistanceKm());
+		assertEquals("Dalugama, approximately 0 m straight-line to University of Kelaniya",
+				savedProperty.getValue().getDistanceDisplay());
+		assertEquals("Dalugama", savedProperty.getValue().getPresetReferenceName());
+		assertEquals(UniversityDistanceCalculator.CALCULATION_TYPE,
+				savedProperty.getValue().getDistanceCalculationType());
 	}
 
 	@Test
@@ -126,6 +142,9 @@ class PropertyServiceTests {
 		profile.setRegistrationPropertyType("BOARDING_HOUSE");
 		profile.setRegistrationPropertyGender("Boys");
 		profile.setRegistrationPropertyAddress("45 Temple Road");
+		profile.setRegistrationPropertyBuildingNumber("45");
+		profile.setRegistrationPropertyStreetName("Temple Road");
+		profile.setRegistrationPropertyArea("Dalugama");
 		profile.setRegistrationPropertyLatitude(6.9744);
 		profile.setRegistrationPropertyLongitude(79.9161);
 		var owner = owner(OWNER_ID);
@@ -139,13 +158,13 @@ class PropertyServiceTests {
 
 		var facilitiesOnlyRequest = new PropertyCreateRequest(
 				null, null, null, null, null, null, null, null, null, null, null, null, null,
-				List.of("High-Speed Wi-Fi"), List.of(), List.of());
+				List.of("High-Speed Wi-Fi"), List.of(), List.of(), "Dalugama");
 		var result = propertyService.createProperty(facilitiesOnlyRequest, new UserPrincipal(owner));
 
 		var savedProperty = ArgumentCaptor.forClass(Property.class);
 		verify(propertyRepository).save(savedProperty.capture());
 		assertEquals("Green View Lodge", result.name());
-		assertEquals("45 Temple Road", result.address());
+		assertEquals("45, Temple Road, Dalugama, Kelaniya", result.address());
 		assertEquals(6.9744, result.latitude());
 		assertEquals(79.9161, result.longitude());
 		assertEquals(List.of("High-Speed Wi-Fi"), savedProperty.getValue().getAmenities());
@@ -161,6 +180,9 @@ class PropertyServiceTests {
 		profile.setRegistrationPropertyType("HOSTEL");
 		profile.setRegistrationPropertyGender("Girls");
 		profile.setRegistrationPropertyAddress("Registered Address");
+		profile.setRegistrationPropertyBuildingNumber("No. 12");
+		profile.setRegistrationPropertyStreetName("Lake Road");
+		profile.setRegistrationPropertyArea("Dalugama");
 		profile.setRegistrationPropertyLatitude(7.0);
 		profile.setRegistrationPropertyLongitude(80.0);
 		var owner = owner(OWNER_ID);
@@ -177,9 +199,28 @@ class PropertyServiceTests {
 		assertEquals("Registered Lodge", result.name());
 		assertEquals("HOSTEL", result.propertyType());
 		assertEquals("Female/Girls", result.genderCategory());
-		assertEquals("Registered Address", result.address());
+		assertEquals("No. 12, Lake Road, Dalugama, Kelaniya", result.address());
+		assertEquals("No. 12", result.buildingNumber());
+		assertEquals("Lake Road", result.streetName());
+		assertEquals("Dalugama", result.area());
 		assertEquals(7.0, result.latitude());
 		assertEquals(80.0, result.longitude());
+	}
+
+	@Test
+	void rejectsAnInvalidAreaBeforePersistingTheProperty() {
+		var profile = ownerProfile(OWNER_ID, OwnerVerificationStatus.APPROVED);
+		var owner = owner(OWNER_ID);
+		when(ownerProfileRepository.findByUserId(new ObjectId(OWNER_ID))).thenReturn(Optional.of(profile));
+
+		assertThrows(IllegalArgumentException.class,
+				() -> propertyService.createProperty(
+						new PropertyCreateRequest(
+								"Green View Lodge", "BOARDING_HOUSE", "Description", "45 Temple Road",
+								null, null, "Male/Boys", null, null, null, null, null, null,
+								List.of(), List.of(), List.of(), "Colombo"),
+						new UserPrincipal(owner)));
+		verify(propertyRepository, never()).save(any(Property.class));
 	}
 
 	@Test
@@ -293,7 +334,7 @@ class PropertyServiceTests {
 	}
 
 	@Test
-	void publicListingReturnsSupabaseUrlsWithPrimaryImageFirst() {
+	void publicListingReturnsPropertiesWithoutBoundaryVerification() {
 		var property = property(PROPERTY_ID, OWNER_ID, PropertyStatus.ACTIVE);
 		var owner = owner(OWNER_ID);
 		owner.setStatus(UserStatus.ACTIVE);
@@ -317,6 +358,7 @@ class PropertyServiceTests {
 
 		var results = propertyService.getProperties(Map.of(), null);
 
+		assertEquals(List.of(PROPERTY_ID), results.stream().map(PropertyResponse::id).toList());
 		assertEquals(List.of("https://storage/primary.jpg", "https://storage/second.jpg"),
 				results.get(0).images());
 	}
@@ -485,7 +527,7 @@ class PropertyServiceTests {
 		assertEquals(PropertyStatus.DELETED, existingProperty.getStatus());
 		assertNotEquals(PROPERTY_ID, result.id());
 		assertEquals("Green View Lodge", result.name());
-		assertEquals("45 Temple Road", result.address());
+		assertEquals("No. 45, Temple Road, Dalugama, Kelaniya", result.address());
 		assertEquals(List.of("High-Speed Wi-Fi"), result.amenities());
 		verify(ownerProfileRepository).releasePropertyClaim(new ObjectId(OWNER_ID), new ObjectId(PROPERTY_ID));
 		verify(propertyRepository).existsByOwnerIdAndStatusNot(
@@ -623,8 +665,8 @@ class PropertyServiceTests {
 				"Green View Lodge",
 				"BOARDING_HOUSE",
 				"Student accommodation with study areas.",
-				"45 Temple Road",
-				"Kelaniya",
+				"Client supplied address",
+				"Client supplied city",
 				"University of Kelaniya",
 				"Male/Boys",
 				new BigDecimal("25000"),
@@ -635,7 +677,10 @@ class PropertyServiceTests {
 				79.9161,
 				amenities,
 				rooms,
-				images);
+				images,
+				"Dalugama",
+				"No. 45",
+				"Temple Road");
 	}
 
 	private static PropertyUpdateRequest statusUpdate(String status) {

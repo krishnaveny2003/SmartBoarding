@@ -15,6 +15,7 @@ public class NotificationRecord {
 	private String message;
 	private ObjectId relatedBookingId;
 	private ObjectId relatedPaymentId;
+	private ObjectId relatedComplaintId;
 	private boolean isRead;
 	private String category;
 	private String link;
@@ -27,6 +28,7 @@ public class NotificationRecord {
 	public String getMessage() { return message; } public void setMessage(String message) { this.message=message; }
 	public ObjectId getRelatedBookingId() { return relatedBookingId; } public void setRelatedBookingId(ObjectId relatedBookingId) { this.relatedBookingId=relatedBookingId; }
 	public ObjectId getRelatedPaymentId() { return relatedPaymentId; } public void setRelatedPaymentId(ObjectId relatedPaymentId) { this.relatedPaymentId=relatedPaymentId; }
+	public ObjectId getRelatedComplaintId() { return relatedComplaintId; } public void setRelatedComplaintId(ObjectId relatedComplaintId) { this.relatedComplaintId=relatedComplaintId; }
 	public boolean isRead() { return isRead; } public void setRead(boolean read) { isRead=read; }
 	public String getCategory() { return category; } public void setCategory(String category) { this.category=category; }
 	public String getLink() { return link; } public void setLink(String link) { this.link=link; }

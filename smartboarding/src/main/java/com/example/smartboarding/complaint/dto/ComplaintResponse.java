@@ -1,6 +1,7 @@
 package com.example.smartboarding.complaint.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 public record ComplaintResponse(
 		String id,
@@ -15,5 +16,10 @@ public record ComplaintResponse(
 		String status,
 		String resolutionNotes,
 		Instant submittedAt,
-		Instant resolvedAt) {
+		Instant resolvedAt,
+		String investigationNotes,
+		String adminRemarks,
+		String studentResolutionFeedback,
+		List<ComplaintEvidenceResponse> evidence,
+		List<ComplaintStatusHistoryResponse> statusHistory) {
 }

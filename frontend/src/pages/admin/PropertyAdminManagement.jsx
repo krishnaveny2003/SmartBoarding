@@ -389,7 +389,22 @@ export const PropertyAdminManagement = () => {
               <p><strong>Moderation:</strong> {selectedProperty.moderationStatus}</p>
               <p><strong>Listing:</strong> {selectedProperty.status}</p>
               <p><strong>Accommodation:</strong> {selectedProperty.genderCategory || 'Not specified'}</p>
+              <p><strong>Area:</strong> {selectedProperty.area || 'Not specified'}</p>
               <p><strong>Monthly rent:</strong> {selectedProperty.monthlyPrice ?? 'Not specified'}</p>
+              <p><strong>Coordinates:</strong> {selectedProperty.latitude ?? 'Unavailable'}, {selectedProperty.longitude ?? 'Unavailable'}</p>
+              <p><strong>Campus proximity:</strong> {selectedProperty.distanceDisplay || (selectedProperty.distanceKm == null ? 'Unavailable' : `${selectedProperty.distanceKm} km`)}</p>
+              {selectedProperty.latitude != null && selectedProperty.longitude != null && (
+                <p>
+                  <a
+                    href={`https://www.openstreetmap.org/?mlat=${selectedProperty.latitude}&mlon=${selectedProperty.longitude}#map=16/${selectedProperty.latitude}/${selectedProperty.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold text-[#09251C] underline"
+                  >
+                    View geocoded location
+                  </a>
+                </p>
+              )}
               <p className="sm:col-span-2"><strong>Description:</strong> {selectedProperty.description || 'No description supplied.'}</p>
               {selectedProperty.moderationReason && (
                 <p className="sm:col-span-2"><strong>Rejection reason:</strong> {selectedProperty.moderationReason}</p>

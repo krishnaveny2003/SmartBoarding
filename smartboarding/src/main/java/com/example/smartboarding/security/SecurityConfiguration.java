@@ -142,6 +142,17 @@ public class SecurityConfiguration {
 						.requestMatchers(HttpMethod.GET, "/complaints", "/complaints/*")
 								.hasAnyRole("STUDENT", "OWNER", "ADMIN")
 						.requestMatchers(HttpMethod.PUT, "/complaints/*/status").hasRole("ADMIN")
+						.requestMatchers(HttpMethod.PUT, "/complaints/*/acknowledge",
+								"/complaints/*/processing", "/complaints/*/resolution").hasRole("OWNER")
+						.requestMatchers(HttpMethod.POST, "/complaints/*/feedback").hasRole("STUDENT")
+						.requestMatchers(HttpMethod.POST, "/complaints/*/approve",
+								"/complaints/*/reject").hasRole("ADMIN")
+						.requestMatchers(HttpMethod.POST, "/complaints/*/reopen")
+								.hasAnyRole("STUDENT", "ADMIN")
+						.requestMatchers(HttpMethod.POST, "/complaints/*/evidence")
+								.hasAnyRole("STUDENT", "OWNER", "ADMIN")
+						.requestMatchers(HttpMethod.GET, "/complaints/*/evidence")
+								.hasAnyRole("STUDENT", "OWNER", "ADMIN")
 						.requestMatchers("/owner/**").hasRole("OWNER")
 						.requestMatchers("/admin/**").hasRole("ADMIN")
 						.anyRequest().authenticated())

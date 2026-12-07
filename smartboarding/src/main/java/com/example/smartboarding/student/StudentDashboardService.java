@@ -112,7 +112,12 @@ public class StudentDashboardService {
 						complaint.getStatus() == null ? "Submitted" : complaint.getStatus().toFrontend(),
 						complaint.getResolutionNotes(),
 						complaint.getSubmittedAt(),
-						complaint.getResolvedAt()))
+						complaint.getResolvedAt(),
+						complaint.getInvestigationNotes(),
+						complaint.getAdminRemarks(),
+						complaint.getStudentResolutionFeedback(),
+						List.of(),
+						List.of()))
 				.toList();
 
 		var bookingData = bookingData(studentId);

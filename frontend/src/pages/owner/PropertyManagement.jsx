@@ -61,6 +61,9 @@ export const PropertyManagement = () => {
     name: '',
     description: '',
     address: '',
+    buildingNumber: '',
+    streetName: '',
+    area: '',
     city: '',
     nearestUniversity: '',
     propertyType: 'BOARDING_HOUSE',
@@ -189,6 +192,9 @@ export const PropertyManagement = () => {
         name: property?.name || '',
         description: property?.description || '',
         address: property?.address || '',
+        buildingNumber: property?.buildingNumber || '',
+        streetName: property?.streetName || '',
+        area: property?.area || '',
         city: property?.city || '',
         nearestUniversity: property?.nearestUniversity || '',
         propertyType: property?.propertyType || 'BOARDING_HOUSE',
@@ -224,6 +230,9 @@ export const PropertyManagement = () => {
         name: prop.name || '',
         description: prop.description || '',
         address: prop.address || '',
+        buildingNumber: prop.buildingNumber || '',
+        streetName: prop.streetName || '',
+        area: prop.area || '',
         city: prop.city || '',
         nearestUniversity: prop.nearestUniversity || '',
         propertyType: prop.propertyType || 'BOARDING_HOUSE',
@@ -712,6 +721,7 @@ export const PropertyManagement = () => {
                 <div><span className="text-[#647168]">Type</span><p className="font-bold">{formData.propertyType?.replaceAll('_', ' ') || 'Not specified'}</p></div>
                 <div><span className="text-[#647168]">Accommodation</span><p className="font-bold">{formData.genderCategory || 'Not specified'}</p></div>
                 <div><span className="text-[#647168]">Address</span><p className="font-bold">{formData.address || 'Not specified'}</p></div>
+                <div><span className="text-[#647168]">Area</span><p className="font-bold">{formData.area || 'Not specified'}</p></div>
                 <div><span className="text-[#647168]">City / area</span><p className="font-bold">{formData.city || 'Not specified'}</p></div>
                 <div><span className="text-[#647168]">Nearest university</span><p className="font-bold">{formData.nearestUniversity || 'Not specified'}</p></div>
                 <div><span className="text-[#647168]">Monthly rent</span><p className="font-bold">{formData.monthlyPrice ? `LKR ${Number(formData.monthlyPrice).toLocaleString()}` : 'Not specified'}</p></div>

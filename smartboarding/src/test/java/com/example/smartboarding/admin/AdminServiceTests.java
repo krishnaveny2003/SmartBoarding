@@ -1,6 +1,7 @@
 package com.example.smartboarding.admin;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,6 +74,41 @@ class AdminServiceTests {
 
 		assertThrows(IllegalArgumentException.class, () -> service().changeStatus(
 				target.getId(), new AdminStatusRequest("Active", null), new UserPrincipal(admin), UserRole.STUDENT));
+
+		verify(userRepository, never()).save(target);
+	}
+
+	@Test
+	void suspendsOwnerWithReasonAndTemporaryDuration() {
+		var target = user("507f1f77bcf86cd799439011", UserRole.OWNER, UserStatus.ACTIVE, true);
+		var admin = user("507f1f77bcf86cd799439012", UserRole.ADMIN, UserStatus.ACTIVE, true);
+		when(userRepository.findById(target.getId())).thenReturn(Optional.of(target));
+		when(userRepository.save(target)).thenReturn(target);
+
+		service().changeStatus(
+				target.getId(),
+				new AdminStatusRequest("Suspended", "Repeated verified complaint violations", 30),
+				new UserPrincipal(admin),
+				UserRole.OWNER);
+
+		assertNotNull(target.getSuspensionUntil());
+		assertNotNull(target.getSuspendedAt());
+		org.junit.jupiter.api.Assertions.assertEquals(
+				"Repeated verified complaint violations", target.getSuspensionReason());
+		verify(userRepository).save(target);
+	}
+
+	@Test
+	void rejectsInvalidSuspensionDuration() {
+		var target = user("507f1f77bcf86cd799439011", UserRole.OWNER, UserStatus.ACTIVE, true);
+		var admin = user("507f1f77bcf86cd799439012", UserRole.ADMIN, UserStatus.ACTIVE, true);
+		when(userRepository.findById(target.getId())).thenReturn(Optional.of(target));
+
+		assertThrows(IllegalArgumentException.class, () -> service().changeStatus(
+				target.getId(),
+				new AdminStatusRequest("Suspended", "Repeated verified complaint violations", 0),
+				new UserPrincipal(admin),
+				UserRole.OWNER));
 
 		verify(userRepository, never()).save(target);
 	}
