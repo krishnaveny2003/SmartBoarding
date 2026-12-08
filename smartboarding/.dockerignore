@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+target
+src/test
+reports
+.idea
+.vscode
+*.iml
+*.log
+*.dump
+*.dumpstream

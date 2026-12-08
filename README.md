@@ -107,6 +107,8 @@ SmartBoarding/
 
 ## Local setup
 
+For Docker Compose deployment with MongoDB Atlas, see [`DOCKER.md`](DOCKER.md). The Compose stack contains only the frontend and backend; Atlas remains external.
+
 ### 1. Configure the frontend
 
 ```powershell
@@ -332,6 +334,20 @@ smartboarding/target/selenium-screenshots/
 ```
 
 Never put real passwords, OTPs, JWT secrets, Stripe secrets, Supabase keys, or Groq keys in README examples or Maven command-line arguments.
+
+## Docker
+
+The root `docker-compose.yml` runs the Nginx-served frontend and Spring Boot backend. It does not start MongoDB; configure `MONGODB_URI` to connect directly to the existing Atlas database.
+
+```powershell
+Copy-Item .env.example .env
+# Set the Atlas URI, JWT secret, and required service credentials in .env.
+docker compose build
+docker compose up -d
+docker compose ps
+```
+
+Open `http://localhost:8080` by default. See [`DOCKER.md`](DOCKER.md) for Atlas network access, environment variables, health checks, troubleshooting, and deployment guidance.
 
 ## Security notes
 
