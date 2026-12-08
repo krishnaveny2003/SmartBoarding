@@ -5,7 +5,10 @@ import java.time.LocalDate;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
+
+import com.example.smartboarding.common.validation.SriLankanMobileNumber;
 
 public record StudentRegistrationRequest(
 		@NotBlank @Size(max = 100) String fullName,
@@ -14,9 +17,10 @@ public record StudentRegistrationRequest(
 				regexp = "(?i)^[a-z]{7}-[a-z]{2,6}[0-9]{5,8}@stu\\.kln\\.ac\\.lk$",
 				message = "Use your University of Kelaniya student email (for example, johnrem-ec22040@stu.kln.ac.lk).")
 		@Size(max = 254) String email,
-		@NotBlank @Size(min = 6, max = 72) String password,
-		@NotBlank @Pattern(regexp = "^[+0-9][0-9 ()-]{6,19}$") String phone,
-		@NotBlank String gender,
+		@NotBlank @Size(min = 8, max = 72) String password,
+		@NotBlank @SriLankanMobileNumber String phone,
+		@NotBlank @Pattern(regexp = "(?i)^(MALE|FEMALE)$",
+				message = "Gender must be Male or Female.") String gender,
 		@NotBlank @Size(max = 64) String studentId,
 		@NotBlank @Size(max = 160) String university,
 		@NotBlank @Size(max = 160) String faculty,
@@ -24,9 +28,9 @@ public record StudentRegistrationRequest(
 		@NotBlank @Size(max = 64) String academicYear,
 		@Size(max = 500) String currentAddress,
 		@Size(max = 100) String emergencyContactName,
-		@Pattern(regexp = "^$|^[+0-9][0-9 ()-]{6,19}$") String emergencyContactPhone,
+		@SriLankanMobileNumber(allowBlank = true) String emergencyContactPhone,
 		@Size(max = 64) String username,
-		LocalDate dateOfBirth,
+		@Past LocalDate dateOfBirth,
 		@Size(max = 64) String semester) {
 
 	public StudentRegistrationRequest(

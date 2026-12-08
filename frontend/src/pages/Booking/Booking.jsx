@@ -8,6 +8,8 @@ import Loader from '../../components/Loader/Loader';
 import Modal from '../../components/Modals/Modal';
 import ConfirmationDialog from '../../components/Modals/ConfirmationDialog';
 import { useToast } from '../../context/ToastContext';
+import FieldError from '../../components/common/FieldError';
+import { isNumberInRange, validateDateOrder, isAllowedValue, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const Booking = () => {
   const { showToast } = useToast();
@@ -18,6 +20,8 @@ export const Booking = () => {
   const [guests, setGuests] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
 
   // Filters
   const [search, setSearch] = useState('');
@@ -155,6 +159,17 @@ export const Booking = () => {
 
   const handleSubmitForm = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setFormErrors({});
+    const nextErrors = {};
+    if (!isNumberInRange(formData.guestsCount, 1, 20)) nextErrors.guestsCount = 'Number of guests must be between 1 and 20.';
+    if (!formData.checkInDate) nextErrors.checkInDate = 'Check-in date is required.';
+    if (!formData.checkOutDate) nextErrors.checkOutDate = 'Check-out date is required.';
+    const orderError = validateDateOrder(formData.checkInDate, formData.checkOutDate);
+    if (orderError) nextErrors.checkOutDate = orderError;
+    if (!isAllowedValue(formData.status, ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'])) nextErrors.status = 'Choose a supported reservation status.';
+    if (Object.keys(nextErrors).length) { setFormErrors(nextErrors); return; }
+    setSubmitting(true);
     try {
       const payload = {
         ...formData,
@@ -173,7 +188,11 @@ export const Booking = () => {
       setIsFormOpen(false);
       fetchData();
     } catch (err) {
-      showToast('Operation failed. Check values.', 'error');
+      const mapped = getApiFieldErrors(err);
+      setFormErrors(mapped);
+      showToast(Object.keys(mapped).length ? 'Please correct the highlighted fields.' : getApiErrorMessage(err, 'Operation failed.'), 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -385,6 +404,7 @@ export const Booking = () => {
                 min="1"
                 required
               />
+              <FieldError id="booking-guests-error" message={formErrors.guestsCount} />
             </div>
           </div>
 
@@ -398,6 +418,7 @@ export const Booking = () => {
                 onChange={(e) => setFormData({ ...formData, checkInDate: e.target.value })}
                 required
               />
+              <FieldError id="booking-checkin-error" message={formErrors.checkInDate} />
             </div>
 
             <div className="form-group">
@@ -409,6 +430,7 @@ export const Booking = () => {
                 onChange={(e) => setFormData({ ...formData, checkOutDate: e.target.value })}
                 required
               />
+              <FieldError id="booking-checkout-error" message={formErrors.checkOutDate} />
             </div>
           </div>
 

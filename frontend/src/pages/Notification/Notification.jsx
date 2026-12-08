@@ -7,6 +7,8 @@ import Loader from '../../components/Loader/Loader';
 import Modal from '../../components/Modals/Modal';
 import ConfirmationDialog from '../../components/Modals/ConfirmationDialog';
 import { useToast } from '../../context/ToastContext';
+import FieldError from '../../components/common/FieldError';
+import { isEmail, isSriLankanPhone, isTrimmedRequired, isAllowedValue, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const Notification = () => {
   const { showToast } = useToast();
@@ -14,6 +16,8 @@ export const Notification = () => {
   const [guests, setGuests] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
 
   // Stats
   const [unreadCount, setUnreadCount] = useState(0);
@@ -137,6 +141,17 @@ export const Notification = () => {
 
   const handleSendNotification = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setFormErrors({});
+    const nextErrors = {};
+    if (!formData.guestId) nextErrors.guestId = 'Select a recipient guest.';
+    if (!isAllowedValue(formData.type, ['EMAIL', 'SMS'])) nextErrors.type = 'Choose a supported transmission channel.';
+    if (!isTrimmedRequired(formData.subject)) nextErrors.subject = 'Subject is required.';
+    if (!isTrimmedRequired(formData.message)) nextErrors.message = 'Message is required.';
+    if (formData.type === 'EMAIL' && !isEmail(formData.recipientEmail)) nextErrors.recipientEmail = 'Enter a valid recipient email.';
+    if (formData.type === 'SMS' && !isSriLankanPhone(formData.recipientPhone)) nextErrors.recipientPhone = 'Enter a supported Sri Lankan phone number.';
+    if (Object.keys(nextErrors).length) { setFormErrors(nextErrors); return; }
+    setSubmitting(true);
     try {
       const payload = {
         ...formData,
@@ -168,7 +183,11 @@ export const Notification = () => {
       setIsSendOpen(false);
       fetchData();
     } catch (err) {
-      showToast('Failed to send notification request.', 'error');
+      const mapped = getApiFieldErrors(err);
+      setFormErrors(mapped);
+      showToast(Object.keys(mapped).length ? 'Please correct the highlighted fields.' : getApiErrorMessage(err, 'Failed to send notification request.'), 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 

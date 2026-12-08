@@ -8,6 +8,8 @@ import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
 import EmptyState from '../../components/common/EmptyState';
+import FieldError from '../../components/common/FieldError';
+import { validateTextLength, isNumberInRange, validateFile, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 import {
   MessageSquare,
   AlertTriangle,
@@ -35,6 +37,8 @@ export const ReviewsAndComplaints = () => {
   const [reviewTitle, setReviewTitle] = useState('');
   const [reviewComment, setReviewComment] = useState('');
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewErrors, setReviewErrors] = useState({});
+  const [complaintErrors, setComplaintErrors] = useState({});
 
   // Complaint Form Modal
   const [complaintModalOpen, setComplaintModalOpen] = useState(false);
@@ -106,6 +110,16 @@ export const ReviewsAndComplaints = () => {
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
+    if (reviewSubmitting) return;
+    setReviewErrors({});
+    const nextErrors = {};
+    if (!editingReviewId && !selectedBookingId) nextErrors.bookingId = 'Select an eligible boarding stay.';
+    if (!isNumberInRange(rating, 1, 5)) nextErrors.rating = 'Rating must be between 1 and 5.';
+    const titleError = validateTextLength(reviewTitle, { required: true, max: 150, label: 'Review headline' });
+    if (titleError) nextErrors.title = titleError;
+    const commentError = validateTextLength(reviewComment, { required: true, max: 3000, label: 'Review feedback' });
+    if (commentError) nextErrors.comment = commentError;
+    if (Object.keys(nextErrors).length) { setReviewErrors(nextErrors); return; }
     const targetBooking = editingReviewId
       ? null
       : eligibleBookings.find((b) => b.id === selectedBookingId);
@@ -135,7 +149,9 @@ export const ReviewsAndComplaints = () => {
       setReviewComment('');
       loadData();
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setReviewErrors(mapped);
+      if (!Object.keys(mapped).length) setReviewErrors({ general: getApiErrorMessage(err, 'Unable to submit review.') });
     } finally {
       setReviewSubmitting(false);
     }
@@ -155,12 +171,26 @@ export const ReviewsAndComplaints = () => {
       await reviewService.deleteReview(reviewId);
       await loadData();
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setComplaintErrors(mapped);
+      if (!Object.keys(mapped).length) setComplaintErrors({ general: getApiErrorMessage(err, 'Unable to submit complaint.') });
     }
   };
 
   const handleSubmitComplaint = async (e) => {
     e.preventDefault();
+    if (complaintSubmitting) return;
+    setComplaintErrors({});
+    const nextErrors = {};
+    const titleError = validateTextLength(complaintTitle, { required: true, max: 150, label: 'Complaint title' });
+    if (titleError) nextErrors.title = titleError;
+    const descriptionError = validateTextLength(complaintDescription, { required: true, min: 10, max: 5000, label: 'Complaint description' });
+    if (descriptionError) nextErrors.description = descriptionError;
+    if (complaintEvidence) {
+      const evidenceError = validateFile(complaintEvidence);
+      if (evidenceError) nextErrors.evidence = evidenceError;
+    }
+    if (Object.keys(nextErrors).length) { setComplaintErrors(nextErrors); return; }
     setComplaintSubmitting(true);
     try {
       const selectedProperty = complaintProperties.find(

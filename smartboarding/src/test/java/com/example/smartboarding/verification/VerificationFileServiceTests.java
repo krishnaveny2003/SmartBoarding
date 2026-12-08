@@ -66,6 +66,59 @@ class VerificationFileServiceTests {
 	}
 
 	@Test
+	void rejectsVerificationFileByActualBytesWhenMultipartSizeIsMisreported() {
+		var service = service();
+		var content = new byte[5 * 1024 * 1024 + 1];
+		System.arraycopy(PNG_CONTENT, 0, content, 0, PNG_CONTENT.length);
+		var file = new org.springframework.web.multipart.MultipartFile() {
+			@Override
+			public String getName() {
+				return "file";
+			}
+
+			@Override
+			public String getOriginalFilename() {
+				return "bill.png";
+			}
+
+			@Override
+			public String getContentType() {
+				return "image/png";
+			}
+
+			@Override
+			public boolean isEmpty() {
+				return false;
+			}
+
+			@Override
+			public long getSize() {
+				return PNG_CONTENT.length;
+			}
+
+			@Override
+			public byte[] getBytes() {
+				return content;
+			}
+
+			@Override
+			public InputStream getInputStream() {
+				return new ByteArrayInputStream(content);
+			}
+
+			@Override
+			public void transferTo(java.io.File destination) {
+				throw new UnsupportedOperationException();
+			}
+		};
+
+		assertThrows(IllegalArgumentException.class,
+				() -> service.upload("507f1f77bcf86cd799439011", "utility-bills", file));
+
+		verify(storageService, never()).upload(anyString(), anyString(), any(), anyString());
+	}
+
+	@Test
 	void uploadsVerificationImagesToPrivateSupabaseBucketAndStoresMetadata() {
 		var ownerId = "507f1f77bcf86cd799439011";
 		when(storageService.upload(eq(VERIFICATION_BUCKET), anyString(), any(), eq("image/png")))

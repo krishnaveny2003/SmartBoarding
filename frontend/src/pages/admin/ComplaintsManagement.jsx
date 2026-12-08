@@ -5,6 +5,8 @@ import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
 import EmptyState from '../../components/common/EmptyState';
 import { MessageSquareWarning, CheckCircle, Search, Eye, AlertTriangle } from 'lucide-react';
+import FieldError from '../../components/common/FieldError';
+import { validateTextLength, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const ComplaintsManagement = () => {
   const [complaints, setComplaints] = useState([]);
@@ -19,6 +21,7 @@ export const ComplaintsManagement = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [evidenceUrls, setEvidenceUrls] = useState({});
   const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [resolutionErrors, setResolutionErrors] = useState({});
 
   const loadComplaints = async () => {
     setLoading(true);
@@ -70,7 +73,10 @@ export const ComplaintsManagement = () => {
 
   const handleSaveResolution = async (e) => {
     e.preventDefault();
-    if (!activeComplaint) return;
+    if (!activeComplaint || actionLoading) return;
+    setResolutionErrors({});
+    const notesError = validateTextLength(resolutionNotes, { required: true, min: 5, max: 3000, label: 'Resolution notes' });
+    if (notesError) { setResolutionErrors({ resolutionNotes: notesError }); return; }
 
     setActionLoading(true);
     try {
@@ -86,7 +92,9 @@ export const ComplaintsManagement = () => {
       setResolutionModalOpen(false);
       loadComplaints();
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setResolutionErrors(mapped);
+      if (!Object.keys(mapped).length) setResolutionErrors({ general: getApiErrorMessage(err, 'Unable to save resolution.') });
     } finally {
       setActionLoading(false);
     }

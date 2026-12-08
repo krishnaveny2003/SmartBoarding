@@ -6,7 +6,12 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ResetPasswordRequest(
-		@NotBlank @Email String email,
+		@NotBlank @Email @Size(max = 254) String email,
 		@NotBlank @Pattern(regexp = "\\d{6}") String otp,
 		@NotBlank @Size(min = 8, max = 72) String newPassword) {
+
+	@Override
+	public String toString() {
+		return "ResetPasswordRequest[email=" + email + ", otp=[REDACTED], newPassword=[REDACTED]]";
+	}
 }

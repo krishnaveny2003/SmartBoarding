@@ -7,6 +7,8 @@ import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import EmptyState from '../../components/common/EmptyState';
 import BrandWordmark from '../../components/common/BrandWordmark';
+import FieldError from '../../components/common/FieldError';
+import { isAllowedValue, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 import {
   CreditCard,
   Building,
@@ -37,6 +39,7 @@ export const PaymentInterface = () => {
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState(null);
   const [loadingReceiptId, setLoadingReceiptId] = useState(null);
+  const [paymentErrors, setPaymentErrors] = useState({});
 
   const loadPaymentData = async () => {
     const [userPayments, allBookings] = await Promise.all([
@@ -101,6 +104,17 @@ export const PaymentInterface = () => {
   const handleProcessPayment = async (e) => {
     e.preventDefault();
     if (!targetBooking) return;
+    if (isProcessing) return;
+    setPaymentErrors({});
+    if (!isAllowedValue(paymentMethod, [
+      PAYMENT_METHODS.CARD_SANDBOX,
+      'Physical Cash Payment to House Owner',
+      PAYMENT_METHODS.BANK_TRANSFER,
+      PAYMENT_METHODS.LANKA_QR,
+    ])) {
+      setPaymentErrors({ paymentMethod: 'Choose a supported payment method.' });
+      return;
+    }
 
     setIsProcessing(true);
     try {
@@ -126,7 +140,9 @@ export const PaymentInterface = () => {
       }
       throw new Error('Stripe has not confirmed payment and did not return a checkout link.');
     } catch (err) {
-      alert(err.message || 'Payment processing failed.');
+      const mapped = getApiFieldErrors(err);
+      setPaymentErrors(mapped);
+      if (!Object.keys(mapped).length) setPaymentErrors({ general: getApiErrorMessage(err, 'Payment processing failed.') });
     } finally {
       setIsProcessing(false);
     }

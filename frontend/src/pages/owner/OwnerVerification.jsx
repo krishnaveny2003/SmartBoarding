@@ -4,6 +4,8 @@ import verificationService from '../../services/verificationService';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
+import FieldError from '../../components/common/FieldError';
+import { validateFile, validateTextLength, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 import {
   ShieldCheck,
   FileText,
@@ -30,6 +32,7 @@ export const OwnerVerification = () => {
   const [newDeedPreview, setNewDeedPreview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [formErrors, setFormErrors] = useState({});
 
   useEffect(() => {
     if (!user?.id) {
@@ -122,9 +125,9 @@ export const OwnerVerification = () => {
   const handleEvidenceChange = (e, setFile) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024
-      || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      window.alert('Choose a PNG, JPEG, or WebP image no larger than 5 MB.');
+    const fileError = validateFile(file);
+    if (fileError) {
+      setFormErrors((previous) => ({ ...previous, document: fileError }));
       e.target.value = '';
       return;
     }
@@ -133,8 +136,12 @@ export const OwnerVerification = () => {
 
   const handleResubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setFormErrors({});
+    const accountError = validateTextLength(electricityAccount, { required: true, max: 80, label: 'Electricity account number' });
+    if (accountError) { setFormErrors({ electricityAccount: accountError }); return; }
     if (!newDocumentFile) {
-      window.alert('Select a new utility bill image before submitting.');
+      setFormErrors({ document: 'Select a new utility bill image before submitting.' });
       return;
     }
     const isPendingUpdate = verification?.status === 'Pending';
@@ -173,7 +180,9 @@ export const OwnerVerification = () => {
         setNewDeedFile(null);
       }, 1500);
     } catch (err) {
-      window.alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setFormErrors(mapped);
+      if (!Object.keys(mapped).length) setLoadError(getApiErrorMessage(err, 'Unable to resubmit verification.'));
     } finally {
       setSubmitting(false);
     }

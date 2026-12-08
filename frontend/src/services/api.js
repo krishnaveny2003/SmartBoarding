@@ -71,6 +71,12 @@ api.interceptors.response.use(
     }
     const message = error.response?.data?.message;
     if (message) error.message = message;
+    const responseBody = error.response?.data;
+    if (responseBody?.data && typeof responseBody.data === 'object' && !Array.isArray(responseBody.data)) {
+      error.fieldErrors = responseBody.data;
+    } else if (responseBody?.fieldErrors && typeof responseBody.fieldErrors === 'object') {
+      error.fieldErrors = responseBody.fieldErrors;
+    }
 
     const requestUrl = error.config?.url || '';
     const isNonRefreshablePath = nonRefreshablePaths.some((path) => requestUrl.includes(path));

@@ -4,6 +4,8 @@ import { FiLayers, FiAlertTriangle } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import Loader from '../../components/Loader/Loader';
+import FieldError from '../../components/common/FieldError';
+import { isEmail, isTrimmedRequired, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const Login = () => {
   const { login } = useAuth();
@@ -14,11 +16,19 @@ export const Login = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!username || !password) {
+    if (submitting) return;
+    setFieldErrors({});
+    if (!isTrimmedRequired(username) || !isTrimmedRequired(password)) {
       setError('Please fill in all fields.');
+      return;
+    }
+    if (!isEmail(username)) {
+      setFieldErrors({ email: 'Enter a valid email address.' });
+      setError('Check the highlighted field.');
       return;
     }
 
@@ -30,7 +40,9 @@ export const Login = () => {
       showToast('Logged in successfully!', 'success');
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Invalid username or password.');
+      const mapped = getApiFieldErrors(err);
+      setFieldErrors(mapped);
+      setError(Object.keys(mapped).length ? 'Check the highlighted fields.' : getApiErrorMessage(err, 'Invalid username or password.'));
       showToast('Login failed. Please check credentials.', 'error');
     } finally {
       setSubmitting(false);
@@ -67,6 +79,7 @@ export const Login = () => {
               onChange={(e) => setUsername(e.target.value)}
               required
             />
+            <FieldError id="login-email-error" message={fieldErrors.email || fieldErrors.username} />
           </div>
           
           <div className="form-group" style={{ marginBottom: '1.75rem' }}>

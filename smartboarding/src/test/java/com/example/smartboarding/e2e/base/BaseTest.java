@@ -22,9 +22,13 @@ public abstract class BaseTest {
 
 	protected WebDriver driver;
 
+	protected static boolean isSeleniumEnabled() {
+		return TestConfig.seleniumEnabled();
+	}
+
 	@BeforeEach
 	protected void startBrowser() {
-		assumeTrue(TestConfig.seleniumEnabled(),
+		assumeTrue(isSeleniumEnabled(),
 				"Selenium E2E is opt-in; enable it with -Dselenium.enabled=true.");
 		TestDataFactory.requireTestAccounts();
 		try {

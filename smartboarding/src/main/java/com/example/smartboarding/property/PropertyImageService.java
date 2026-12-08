@@ -243,6 +243,7 @@ public class PropertyImageService {
 		}
 		var basename = filename.replace('\\', '/');
 		basename = basename.substring(basename.lastIndexOf('/') + 1).trim();
+		basename = basename.replaceAll("\\p{Cntrl}", "").trim();
 		if (basename.isBlank()) {
 			return "image";
 		}

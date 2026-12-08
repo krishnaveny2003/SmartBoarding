@@ -17,6 +17,8 @@ import {
 import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
 import StarRating from '../../components/common/StarRating';
+import FieldError from '../../components/common/FieldError';
+import { validateDateRange, validateTextLength, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 import {
   Heart,
   MapPin,
@@ -57,12 +59,14 @@ export const PropertyDetails = () => {
   const [specialNotes, setSpecialNotes] = useState('');
   const [preferredPaymentOption, setPreferredPaymentOption] = useState('ONLINE');
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [bookingErrors, setBookingErrors] = useState({});
 
   // Report Property Modal State
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState('Misleading Information');
   const [reportDescription, setReportDescription] = useState('');
   const [reportSuccess, setReportSuccess] = useState(false);
+  const [reportErrors, setReportErrors] = useState({});
 
   useEffect(() => {
     const loadDetails = async () => {
@@ -197,6 +201,21 @@ export const PropertyDetails = () => {
   const handleCreateBooking = async (e) => {
     e.preventDefault();
     if (!canRequestBooking) return;
+    if (bookingLoading) return;
+    setBookingErrors({});
+    const dateError = validateDateRange({ moveInDate, durationMonths: stayDurationMonths });
+    if (dateError) {
+      setBookingErrors({ [dateError.field]: dateError.message });
+      return;
+    }
+    if (specialNotes.length > 3000) {
+      setBookingErrors({ specialNotes: 'Special notes must be no more than 3000 characters.' });
+      return;
+    }
+    if (!['ONLINE', 'PHYSICAL'].includes(preferredPaymentOption)) {
+      setBookingErrors({ paymentOption: 'Choose a supported payment preference.' });
+      return;
+    }
     setBookingLoading(true);
 
     try {
@@ -215,10 +234,13 @@ export const PropertyDetails = () => {
       }
       window.location.assign(checkout.checkoutUrl);
     } catch (err) {
-      alert(
-        `${err.message || 'Failed to start the holding-fee checkout.'} `
-        + 'If your booking was created, you can retry the Rs. 200 payment from My Bookings.',
-      );
+      const mapped = getApiFieldErrors(err);
+      setBookingErrors(mapped);
+      if (!Object.keys(mapped).length) {
+        setBookingErrors({
+          general: `${getApiErrorMessage(err, 'Failed to start the holding-fee checkout.')} If your booking was created, you can retry the Rs. 200 payment from My Bookings.`,
+        });
+      }
     } finally {
       setBookingLoading(false);
     }
@@ -226,6 +248,9 @@ export const PropertyDetails = () => {
 
   const handleReportProperty = async (e) => {
     e.preventDefault();
+    setReportErrors({});
+    const descriptionError = validateTextLength(reportDescription, { required: true, min: 10, max: 5000, label: 'Report description' });
+    if (descriptionError) { setReportErrors({ description: descriptionError }); return; }
     try {
       await complaintService.submitComplaint({
         category: reportCategory,
@@ -241,7 +266,9 @@ export const PropertyDetails = () => {
         setReportDescription('');
       }, 2000);
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setReportErrors(mapped);
+      if (!Object.keys(mapped).length) setReportErrors({ general: getApiErrorMessage(err, 'Unable to report property.') });
     }
   };
 
@@ -728,10 +755,17 @@ export const PropertyDetails = () => {
                 <input
                   type="date"
                   required
+                  min={(() => {
+                    const today = new Date();
+                    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                  })()}
+                  aria-invalid={Boolean(bookingErrors.moveInDate)}
+                  aria-describedby={bookingErrors.moveInDate ? 'booking-move-in-error' : undefined}
                   value={moveInDate}
                   onChange={(e) => setMoveInDate(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:outline-none focus:ring-1 focus:ring-[#09251C]"
                 />
+                <FieldError id="booking-move-in-error" message={bookingErrors.moveInDate} />
               </div>
 
               <div>
@@ -741,12 +775,15 @@ export const PropertyDetails = () => {
                 <select
                   value={stayDurationMonths}
                   onChange={(e) => setStayDurationMonths(e.target.value)}
+                  aria-invalid={Boolean(bookingErrors.stayDurationMonths)}
+                  aria-describedby={bookingErrors.stayDurationMonths ? 'booking-duration-error' : undefined}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:outline-none focus:ring-1 focus:ring-[#09251C] cursor-pointer"
                 >
                   <option value="3">3 Months (Short Term)</option>
                   <option value="6">6 Months (One Semester)</option>
                   <option value="12">12 Months (Full Academic Year)</option>
                 </select>
+                <FieldError id="booking-duration-error" message={bookingErrors.stayDurationMonths} />
               </div>
             </div>
 
@@ -797,12 +834,17 @@ export const PropertyDetails = () => {
               </label>
               <textarea
                 rows="3"
+                maxLength={3000}
+                aria-invalid={Boolean(bookingErrors.specialNotes)}
+                aria-describedby={bookingErrors.specialNotes ? 'booking-notes-error' : undefined}
                 value={specialNotes}
                 onChange={(e) => setSpecialNotes(e.target.value)}
                 placeholder="Mention your university department, quiet study hours, or vehicle parking needs..."
                 className="w-full px-3 py-2 text-xs rounded-xl border border-[#E8D8C5] focus:outline-none focus:ring-1 focus:ring-[#09251C]"
               />
+              <FieldError id="booking-notes-error" message={bookingErrors.specialNotes} />
             </div>
+            <FieldError id="booking-general-error" message={bookingErrors.general} />
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#E8D8C5]">
               <Button

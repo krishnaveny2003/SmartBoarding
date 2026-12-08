@@ -162,6 +162,9 @@ class OwnerManagementIntegrationTests {
 								  "distanceKm": 1.5,
 								  "latitude": 6.9744,
 								  "longitude": 79.9161,
+								  "area": "Dalugama",
+								  "buildingNumber": "10",
+								  "streetName": "Test Road",
 								  "amenities": ["High-Speed Wi-Fi"]
 								}
 								"""))
@@ -193,7 +196,10 @@ class OwnerManagementIntegrationTests {
 								  "monthlyPrice": 36000,
 								  "depositAmount": 12000,
 								  "latitude": 6.9744,
-								  "longitude": 79.9161
+								  "longitude": 79.9161,
+								  "area": "Dalugama",
+								  "buildingNumber": "10",
+								  "streetName": "Photo Road"
 								}
 								"""))
 				.andExpect(status().isConflict());
@@ -261,7 +267,7 @@ class OwnerManagementIntegrationTests {
 				.andExpect(jsonPath("$.data.properties[0].rooms[0].availableBeds").value(1))
 				.andExpect(jsonPath("$.data.registrationProperty.name").value("Integration Lodge"))
 				.andExpect(jsonPath("$.data.registrationProperty.description").value("A test boarding property."))
-				.andExpect(jsonPath("$.data.registrationProperty.city").value("Colombo"))
+				.andExpect(jsonPath("$.data.registrationProperty.city").value("Kelaniya"))
 				.andExpect(jsonPath("$.data.registrationProperty.nearestUniversity").value("Test University"))
 				.andExpect(jsonPath("$.data.registrationProperty.monthlyPrice").value(36000))
 				.andExpect(jsonPath("$.data.registrationProperty.depositAmount").value(12000))
@@ -295,7 +301,10 @@ class OwnerManagementIntegrationTests {
 								  "monthlyPrice": 36000,
 								  "depositAmount": 12000,
 								  "latitude": 6.9744,
-								  "longitude": 79.9161
+								  "longitude": 79.9161,
+								  "area": "Dalugama",
+								  "buildingNumber": "10",
+								  "streetName": "Photo Road"
 								}
 								"""))
 				.andExpect(status().isCreated())

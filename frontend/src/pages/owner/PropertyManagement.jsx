@@ -13,6 +13,8 @@ import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import EmptyState from '../../components/common/EmptyState';
 import RoomPhotoGallery from '../../components/common/RoomPhotoGallery';
+import FieldError from '../../components/common/FieldError';
+import { validateFileList, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 import {
   Building,
   Plus,
@@ -30,8 +32,6 @@ import {
 
 const FALLBACK_PROPERTY_IMAGE =
   'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=400&q=80';
-const allowedRoomImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const maximumRoomImageSize = 5 * 1024 * 1024;
 const maximumRoomImageBatch = 5;
 
 export const PropertyManagement = () => {
@@ -53,6 +53,7 @@ export const PropertyManagement = () => {
   const [editingProperty, setEditingProperty] = useState(null);
   const [originalImageIds, setOriginalImageIds] = useState([]);
   const [savingProperty, setSavingProperty] = useState(false);
+  const [propertyErrors, setPropertyErrors] = useState({});
   const [uploadingRoomId, setUploadingRoomId] = useState(null);
   const [roomUploadProgress, setRoomUploadProgress] = useState(0);
 
@@ -139,14 +140,11 @@ export const PropertyManagement = () => {
   const handlePhotoUpload = (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-    if (formData.images.length + files.length > 5) {
-      alert('You can attach up to 5 property photos.');
-      e.target.value = '';
-      return;
-    }
-    if (files.some((file) => file.size > 5 * 1024 * 1024
-      || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
-      alert('Choose JPEG, PNG, or WebP images no larger than 5 MB each.');
+    const fileError = formData.images.length + files.length > 5
+      ? 'You can attach up to 5 property photos.'
+      : validateFileList(files, { maxFiles: 5 });
+    if (fileError) {
+      setPropertyErrors((previous) => ({ ...previous, images: fileError }));
       e.target.value = '';
       return;
     }
@@ -247,7 +245,10 @@ export const PropertyManagement = () => {
       });
       setModalOpen(true);
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setPropertyErrors(Object.keys(mapped).length
+        ? mapped
+        : { general: getApiErrorMessage(err, 'Property changes could not be saved.') });
     }
   };
 
@@ -309,14 +310,11 @@ export const PropertyManagement = () => {
 
     const room = formData.rooms[roomIndex];
     const pendingImages = room.pendingImages || [];
-    if (pendingImages.length + files.length > maximumRoomImageBatch) {
-      alert(`Choose no more than ${maximumRoomImageBatch} room photos per room.`);
-      return;
-    }
-    if (files.some((file) => (
-      !allowedRoomImageTypes.has(file.type) || file.size === 0 || file.size > maximumRoomImageSize
-    ))) {
-      alert('Choose non-empty JPEG, PNG, or WebP room photos no larger than 5 MB each.');
+    const roomFileError = pendingImages.length + files.length > maximumRoomImageBatch
+      ? `Choose no more than ${maximumRoomImageBatch} room photos per room.`
+      : validateFileList(files, { maxFiles: maximumRoomImageBatch });
+    if (roomFileError) {
+      setPropertyErrors((previous) => ({ ...previous, roomImages: roomFileError }));
       return;
     }
 
@@ -346,8 +344,10 @@ export const PropertyManagement = () => {
 
   const handleSaveProperty = async (e) => {
     e.preventDefault();
+    if (savingProperty) return;
+    setPropertyErrors({});
     if (formData.images.length === 0) {
-      alert('Upload at least one general property image before saving. The draft is created first so the images can be attached to it.');
+      setPropertyErrors({ images: 'Upload at least one general property image before saving.' });
       return;
     }
     const latitude = Number(formData.latitude);
@@ -667,6 +667,7 @@ export const PropertyManagement = () => {
         maxWidth="max-w-2xl"
       >
         <form onSubmit={handleSaveProperty} className="space-y-5 text-xs">
+          <FieldError id="property-general-error" message={propertyErrors.general || propertyErrors.images} />
           {currentStep === 1 && !editingPropertyId && (
             <div className="rounded-xl bg-[#F8EADC]/60 border border-[#09251C]/20 p-3 text-[#09251C]">
               {registrationProperty

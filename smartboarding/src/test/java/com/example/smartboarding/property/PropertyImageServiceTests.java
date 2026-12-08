@@ -86,6 +86,26 @@ class PropertyImageServiceTests {
 	}
 
 	@Test
+	void stripsPathAndControlCharactersFromClientFilenames() {
+		var principal = new UserPrincipal(owner(OWNER_ID));
+		when(propertyService.findOwnedProperty(PROPERTY_ID, principal)).thenReturn(property());
+		when(storageService.validateImage(any(byte[].class), anyString())).thenReturn("image/png");
+		when(imageRepository.findByPropertyIdOrderByDisplayOrderAsc(new ObjectId(PROPERTY_ID)))
+				.thenReturn(new ArrayList<>());
+		when(imageRepository.save(any(PropertyImage.class))).thenAnswer(invocation -> {
+			var image = invocation.getArgument(0, PropertyImage.class);
+			image.setId("507f1f77bcf86cd799439013");
+			return image;
+		});
+		when(storageService.publicUrl(anyString())).thenReturn("https://storage.example/image.png");
+
+		var result = propertyImageService.upload(PROPERTY_ID,
+				List.of(image("folder\\front\r\nimage.png")), principal);
+
+		assertEquals("frontimage.png", result.get(0).originalFileName());
+	}
+
+	@Test
 	void validatesAllImagesBeforeStartingSupabaseUploads() {
 		var principal = new UserPrincipal(owner(OWNER_ID));
 		when(propertyService.findOwnedProperty(PROPERTY_ID, principal)).thenReturn(property());

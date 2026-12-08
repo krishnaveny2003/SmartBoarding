@@ -5,11 +5,15 @@ import Loader from '../../components/Loader/Loader';
 import Modal from '../../components/Modals/Modal';
 import ConfirmationDialog from '../../components/Modals/ConfirmationDialog';
 import { useToast } from '../../context/ToastContext';
+import FieldError from '../../components/common/FieldError';
+import { isEmail, isSriLankanPhone, isTrimmedRequired, isNumberInRange, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const Guest = () => {
   const { showToast } = useToast();
   const [guests, setGuests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
   
   // Search, Filter, Pagination
   const [search, setSearch] = useState('');
@@ -109,6 +113,15 @@ export const Guest = () => {
   // Submit operations
   const handleSubmitForm = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setFormErrors({});
+    const nextErrors = {};
+    if (!isTrimmedRequired(formData.name)) nextErrors.name = 'Full name is required.';
+    if (!isEmail(formData.email)) nextErrors.email = 'Enter a valid email address.';
+    if (!isSriLankanPhone(formData.phone)) nextErrors.phone = 'Enter a supported Sri Lankan phone number.';
+    if (!isNumberInRange(formData.loyaltyPoints, 0, 1000000)) nextErrors.loyaltyPoints = 'Loyalty points must be between 0 and 1000000.';
+    if (Object.keys(nextErrors).length) { setFormErrors(nextErrors); return; }
+    setSubmitting(true);
     try {
       if (selectedGuest) {
         await guestService.updateGuest(selectedGuest.id, formData);
@@ -120,7 +133,11 @@ export const Guest = () => {
       setIsFormOpen(false);
       fetchGuests();
     } catch (err) {
-      showToast('Operation failed. Please review values.', 'error');
+      const mapped = getApiFieldErrors(err);
+      setFormErrors(mapped);
+      showToast(Object.keys(mapped).length ? 'Please correct the highlighted fields.' : getApiErrorMessage(err, 'Operation failed.'), 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -299,6 +316,7 @@ export const Guest = () => {
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
             />
+            <FieldError id="guest-name-error" message={formErrors.name} />
           </div>
           
           <div className="form-row">
@@ -311,6 +329,7 @@ export const Guest = () => {
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 required
               />
+              <FieldError id="guest-email-error" message={formErrors.email} />
             </div>
             <div className="form-group">
               <label className="form-label">Phone Number</label>
@@ -321,6 +340,7 @@ export const Guest = () => {
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 required
               />
+              <FieldError id="guest-phone-error" message={formErrors.phone} />
             </div>
           </div>
 

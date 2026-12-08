@@ -6,6 +6,8 @@ import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import EmptyState from '../../components/common/EmptyState';
+import FieldError from '../../components/common/FieldError';
+import { validateTextLength, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 import {
   Inbox,
   CheckCircle,
@@ -30,6 +32,7 @@ export const BookingRequests = () => {
   const [acceptDialogOpen, setAcceptDialogOpen] = useState(false);
   const [targetBooking, setTargetBooking] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [rejectErrors, setRejectErrors] = useState({});
 
   // Reject Modal
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
@@ -65,7 +68,7 @@ export const BookingRequests = () => {
       setAcceptDialogOpen(false);
       loadRequests();
     } catch (err) {
-      alert(err.message);
+      setLoadError(getApiErrorMessage(err, 'Unable to accept the booking.'));
     } finally {
       setActionLoading(false);
     }
@@ -78,14 +81,19 @@ export const BookingRequests = () => {
 
   const handleConfirmReject = async (e) => {
     e.preventDefault();
-    if (!targetBooking) return;
+    if (!targetBooking || actionLoading) return;
+    setRejectErrors({});
+    const reasonError = validateTextLength(rejectionReason, { required: true, max: 1000, label: 'Rejection reason' });
+    if (reasonError) { setRejectErrors({ rejectionReason: reasonError }); return; }
     setActionLoading(true);
     try {
       await bookingService.rejectBooking(targetBooking.id, rejectionReason);
       setRejectModalOpen(false);
       loadRequests();
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setRejectErrors(mapped);
+      if (!Object.keys(mapped).length) setLoadError(getApiErrorMessage(err, 'Unable to reject the booking.'));
     } finally {
       setActionLoading(false);
     }
@@ -292,6 +300,7 @@ export const BookingRequests = () => {
               <option value="Gender mismatch with current residential wing.">Gender mismatch with current residential wing</option>
               <option value="Undergoing scheduled facility renovations.">Undergoing scheduled facility renovations</option>
             </select>
+            <FieldError id="booking-reject-reason-error" message={rejectErrors.rejectionReason} />
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-[#E8D8C5]">

@@ -63,6 +63,9 @@ public class VerificationFileService {
 		}
 		var ownerObjectId = parseObjectId(ownerId);
 		var bytes = readBytes(file);
+		if (bytes.length == 0 || bytes.length > maximumBytes) {
+			throw new IllegalArgumentException("Select a non-empty image no larger than 5 MB.");
+		}
 		var contentType = detectImageType(bytes);
 		var declaredType = file.getContentType();
 		if (declaredType != null && !declaredType.isBlank()

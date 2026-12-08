@@ -13,8 +13,15 @@ import {
 } from 'lucide-react';
 import Button from '../common/Button';
 import OtpVerificationModal from '../common/OtpVerificationModal';
-
-const UNIVERSITY_STUDENT_EMAIL = /^[a-z]{7}-[a-z]{2,6}[0-9]{5,8}@stu\.kln\.ac\.lk$/i;
+import FieldError from '../common/FieldError';
+import {
+  UNIVERSITY_STUDENT_EMAIL,
+  isSriLankanPhone,
+  isTrimmedRequired,
+  passwordError,
+  getApiFieldErrors,
+  getApiErrorMessage,
+} from '../../utils/validation';
 
 export const StudentRegistrationForm = () => {
   const { registerStudent, verifyOtp, resendOtp } = useAuth();
@@ -55,15 +62,27 @@ export const StudentRegistrationForm = () => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
   const handleNext = (e) => {
     e?.preventDefault();
     setError('');
+    setFieldErrors({});
 
     if (currentStep === 1) {
-      if (!formData.fullName || !formData.email || !formData.phone) {
+      if (!isTrimmedRequired(formData.fullName) || !isTrimmedRequired(formData.email) || !isTrimmedRequired(formData.phone)) {
         setError('Please fill in your Full Name, Email, and Phone Number.');
+        return;
+      }
+      if (!isSriLankanPhone(formData.phone)) {
+        setFieldErrors({ phone: 'Enter a supported Sri Lankan phone number.' });
+        setError('Check the highlighted field.');
+        return;
+      }
+      if (formData.emergencyContactPhone && !isSriLankanPhone(formData.emergencyContactPhone)) {
+        setFieldErrors({ emergencyContactPhone: 'Enter a supported Sri Lankan phone number.' });
+        setError('Check the highlighted field.');
         return;
       }
       if (!UNIVERSITY_STUDENT_EMAIL.test(formData.email.trim())) {
@@ -93,14 +112,18 @@ export const StudentRegistrationForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
+    setFieldErrors({});
 
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match.');
       return;
     }
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    const passwordValidation = passwordError(formData.password);
+    if (passwordValidation) {
+      setFieldErrors({ password: passwordValidation });
+      setError('Check the highlighted field.');
       return;
     }
     if (!formData.agreeTerms) {
@@ -142,7 +165,11 @@ export const StudentRegistrationForm = () => {
         setEmailDeliveryRetry(true);
         setShowOtpModal(true);
       } else {
-        setError(err.message || 'Registration failed.');
+        const mapped = getApiFieldErrors(err);
+        setFieldErrors(mapped);
+        setError(Object.keys(mapped).length
+          ? 'Please correct the highlighted fields.'
+          : getApiErrorMessage(err, 'Registration failed.'));
       }
     } finally {
       setLoading(false);
@@ -327,11 +354,14 @@ export const StudentRegistrationForm = () => {
               <input
                 type="tel"
                 required
+                aria-invalid={Boolean(fieldErrors.phone)}
+                aria-describedby={fieldErrors.phone ? 'student-phone-error' : undefined}
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 placeholder="e.g. +94 77 123 4567"
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
               />
+              <FieldError id="student-phone-error" message={fieldErrors.phone} />
             </div>
 
             <div>
@@ -391,11 +421,14 @@ export const StudentRegistrationForm = () => {
               <label className="block text-xs font-bold text-[#09251C] mb-1">Emergency Contact Phone</label>
               <input
                 type="tel"
+                aria-invalid={Boolean(fieldErrors.emergencyContactPhone)}
+                aria-describedby={fieldErrors.emergencyContactPhone ? 'student-emergency-phone-error' : undefined}
                 value={formData.emergencyContactPhone}
                 onChange={(e) => setFormData({ ...formData, emergencyContactPhone: e.target.value })}
                 placeholder="e.g. +94 77 123 4567"
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
               />
+              <FieldError id="student-emergency-phone-error" message={fieldErrors.emergencyContactPhone} />
             </div>
           </div>
 
@@ -573,9 +606,11 @@ export const StudentRegistrationForm = () => {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'student-password-error' : undefined}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   className="w-full px-3.5 py-2.5 pr-10 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
                 />
                 <button
@@ -586,6 +621,7 @@ export const StudentRegistrationForm = () => {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              <FieldError id="student-password-error" message={fieldErrors.password} />
             </div>
 
             <div>

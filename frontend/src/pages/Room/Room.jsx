@@ -5,11 +5,15 @@ import Loader from '../../components/Loader/Loader';
 import Modal from '../../components/Modals/Modal';
 import ConfirmationDialog from '../../components/Modals/ConfirmationDialog';
 import { useToast } from '../../context/ToastContext';
+import FieldError from '../../components/common/FieldError';
+import { isTrimmedRequired, isNumberInRange, isAllowedValue, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const Room = () => {
   const { showToast } = useToast();
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
 
   // Filters
   const [search, setSearch] = useState('');
@@ -117,6 +121,17 @@ export const Room = () => {
 
   const handleSubmitForm = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setFormErrors({});
+    const nextErrors = {};
+    if (!isTrimmedRequired(formData.roomNumber)) nextErrors.roomNumber = 'Room number is required.';
+    if (!isAllowedValue(formData.type, ['SINGLE', 'DOUBLE', 'DELUXE', 'SUITE'])) nextErrors.type = 'Choose a supported room type.';
+    if (!isNumberInRange(formData.pricePerNight, 0.01, 100000)) nextErrors.pricePerNight = 'Price per night must be between 0.01 and 100000.';
+    if (!isNumberInRange(formData.maxGuests, 1, 20)) nextErrors.maxGuests = 'Maximum guests must be between 1 and 20.';
+    if (!isNumberInRange(formData.floorNumber, -10, 200)) nextErrors.floorNumber = 'Floor number is outside the supported range.';
+    if (!isAllowedValue(formData.status, ['AVAILABLE', 'OCCUPIED', 'MAINTENANCE'])) nextErrors.status = 'Choose a supported availability status.';
+    if (Object.keys(nextErrors).length) { setFormErrors(nextErrors); return; }
+    setSubmitting(true);
     try {
       const payload = {
         ...formData,
@@ -135,7 +150,11 @@ export const Room = () => {
       setIsFormOpen(false);
       fetchRooms();
     } catch (err) {
-      showToast('Operation failed. Check values.', 'error');
+      const mapped = getApiFieldErrors(err);
+      setFormErrors(mapped);
+      showToast(Object.keys(mapped).length ? 'Please correct the highlighted fields.' : getApiErrorMessage(err, 'Operation failed.'), 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -362,6 +381,7 @@ export const Room = () => {
                 onChange={(e) => setFormData({ ...formData, roomNumber: e.target.value })}
                 required
               />
+              <FieldError id="room-number-error" message={formErrors.roomNumber} />
             </div>
             
             <div className="form-group">
@@ -391,6 +411,7 @@ export const Room = () => {
                 onChange={(e) => setFormData({ ...formData, pricePerNight: e.target.value })}
                 required
               />
+              <FieldError id="room-price-error" message={formErrors.pricePerNight} />
             </div>
 
             <div className="form-group">

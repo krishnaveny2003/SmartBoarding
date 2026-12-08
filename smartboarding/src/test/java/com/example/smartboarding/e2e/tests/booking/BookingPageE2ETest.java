@@ -41,6 +41,7 @@ class BookingPageE2ETest extends BaseTest {
 
 	@BeforeAll
 	static void prepareBookingFixtures() {
+		if (!isSeleniumEnabled()) return;
 		cleanupBookingRecords();
 		runMongo("const oldRoomIds=db.rooms.find({roomNumber:/^E2E-BOOKING-ROOM-/},{_id:1})"
 				+ ".toArray().map(x=>x._id);"
@@ -66,6 +67,7 @@ class BookingPageE2ETest extends BaseTest {
 
 	@AfterAll
 	static void cleanBookingFixtures() {
+		if (!isSeleniumEnabled()) return;
 		cleanupBookingRecords();
 		runMongo("db.rooms.deleteOne({_id:ObjectId('" + BOOKING_ROOM_ID + "')});"
 				+ "db.users.deleteOne({_id:ObjectId('" + FEMALE_STUDENT_ID + "')});");
@@ -73,6 +75,7 @@ class BookingPageE2ETest extends BaseTest {
 
 	@BeforeEach
 	void cleanCreatedBookings() {
+		if (!isSeleniumEnabled()) return;
 		cleanupBookingRecords();
 		runMongo("db.rooms.updateOne({_id:ObjectId('" + BOOKING_ROOM_ID + "')},"
 				+ "{$set:{bedReservations:[],totalBeds:2}});");

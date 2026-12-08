@@ -44,6 +44,7 @@ class ReviewComplaintE2ETest extends BaseTest {
 
 	@BeforeAll
 	static void createDisposableFixtures() {
+		if (!isSeleniumEnabled()) return;
 		cleanup();
 		runMongo(
 				"const ss=db.users.findOne({email:'testusr-qa12021733@stu.kln.ac.lk'});"
@@ -80,12 +81,14 @@ class ReviewComplaintE2ETest extends BaseTest {
 
 	@BeforeEach
 	void cleanDisposableRecords() {
+		if (!isSeleniumEnabled()) return;
 		runMongo("db.reviews.deleteMany({studentId:{$in:[ObjectId('" + STUDENT_ID + "'),ObjectId('" + OTHER_STUDENT_ID + "')]}});"
 				+ "db.complaints.deleteMany({$or:[{studentId:ObjectId('" + STUDENT_ID + "')},{studentId:ObjectId('" + OTHER_STUDENT_ID + "')}]});");
 	}
 
 	@AfterAll
 	static void cleanupDisposableFixtures() {
+		if (!isSeleniumEnabled()) return;
 		cleanup();
 	}
 

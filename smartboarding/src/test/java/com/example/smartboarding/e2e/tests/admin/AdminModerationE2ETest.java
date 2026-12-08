@@ -52,6 +52,7 @@ class AdminModerationE2ETest extends BaseTest {
 
 	@BeforeAll
 	static void createDisposableFixtures() {
+		if (!isSeleniumEnabled()) return;
 		cleanup();
 		runMongo(
 				"const ms=db.users.findOne({email:'testusr-qa12021733@stu.kln.ac.lk'});"
@@ -122,6 +123,7 @@ class AdminModerationE2ETest extends BaseTest {
 
 	@BeforeEach
 	void resetDisposableModerationRecords() {
+		if (!isSeleniumEnabled()) return;
 		runMongo("db.bookings.deleteMany({specialNotes:/^E2E-MOD-/});"
 				+ "db.audit_logs.deleteMany({target:/E2E Moderation/});"
 				+ "db.properties.updateMany({_id:{$in:[ObjectId('" + MALE_PROPERTY_ID + "'),ObjectId('" + FEMALE_PROPERTY_ID + "')]}},"
@@ -139,6 +141,7 @@ class AdminModerationE2ETest extends BaseTest {
 
 	@AfterAll
 	static void cleanupDisposableFixtures() {
+		if (!isSeleniumEnabled()) return;
 		cleanup();
 	}
 

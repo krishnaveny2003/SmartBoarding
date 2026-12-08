@@ -49,6 +49,7 @@ class NotificationLifecycleE2ETest extends BaseTest {
 
 	@BeforeAll
 	static void createDisposableNotificationFixtures() {
+		if (!isSeleniumEnabled()) return;
 		assertFixtureIdsUnused();
 		runMongo(
 				"const sourceStudent=db.users.findOne({email:'testusr-qa12021733@stu.kln.ac.lk'});"
@@ -83,6 +84,7 @@ class NotificationLifecycleE2ETest extends BaseTest {
 
 	@BeforeEach
 	void resetDisposableNotificationRecords() {
+		if (!isSeleniumEnabled()) return;
 		runMongo("const ids=db.bookings.find({specialNotes:/^" + BOOKING_PREFIX + "/},{_id:1}).toArray().map(x=>x._id);"
 				+ "if(ids.length){db.payments.deleteMany({bookingId:{$in:ids}});}"
 				+ "db.bookings.deleteMany({specialNotes:/^" + BOOKING_PREFIX + "/});"
@@ -93,6 +95,7 @@ class NotificationLifecycleE2ETest extends BaseTest {
 
 	@AfterAll
 	static void cleanupDisposableNotificationFixtures() {
+		if (!isSeleniumEnabled()) return;
 		cleanup();
 	}
 

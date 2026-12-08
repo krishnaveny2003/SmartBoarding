@@ -35,6 +35,7 @@ class RegistrationPaymentE2ETest extends BaseTest {
 
 	@BeforeAll
 	static void createDisposablePendingOwner() throws Exception {
+		if (!isSeleniumEnabled()) return;
 		password = TestDataFactory.ownerPassword();
 		runMongo("const e=db.users.findOne({email:'" + EMAIL + "'});"
 				+ "if(e){db.payments.deleteMany({ownerId:e._id});db.properties.deleteMany({ownerId:e._id});"
@@ -53,6 +54,7 @@ class RegistrationPaymentE2ETest extends BaseTest {
 
 	@BeforeEach
 	void resetDisposableOwnerPaymentState() {
+		if (!isSeleniumEnabled()) return;
 		runMongo("const u=db.users.findOne({email:'" + EMAIL + "'});"
 				+ "db.payments.deleteMany({ownerId:u._id});"
 				+ "db.users.updateOne({_id:u._id},{$set:{emailVerified:true,status:'PENDING_PAYMENT',paymentStatus:'PENDING',paymentHistory:[]}});");
@@ -60,6 +62,7 @@ class RegistrationPaymentE2ETest extends BaseTest {
 
 	@AfterAll
 	static void cleanupDisposableOwner() {
+		if (!isSeleniumEnabled()) return;
 		runMongo("const u=db.users.findOne({email:'" + EMAIL + "'});"
 				+ "if(u){db.payments.deleteMany({ownerId:u._id});db.properties.deleteMany({ownerId:u._id});"
 				+ "db.owners.deleteMany({userId:u._id});db.users.deleteOne({_id:u._id});}"

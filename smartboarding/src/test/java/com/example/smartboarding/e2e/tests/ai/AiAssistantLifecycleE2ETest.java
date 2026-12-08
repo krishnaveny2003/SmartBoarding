@@ -69,6 +69,7 @@ class AiAssistantLifecycleE2ETest extends BaseTest {
 
 	@BeforeAll
 	static void createDisposableAiFixtures() throws Exception {
+		if (!isSeleniumEnabled()) return;
 		requireLocalGroqMock();
 		cleanupAbandonedAiFixtures();
 		assertFixtureIdsUnused();
@@ -152,6 +153,7 @@ class AiAssistantLifecycleE2ETest extends BaseTest {
 
 	@BeforeEach
 	void clearDisposableConversations() {
+		if (!isSeleniumEnabled()) return;
 		if (!fixturesCreated) return;
 		var studentIds = "ObjectId('" + MALE_STUDENT_ID + "'),ObjectId('" + FEMALE_STUDENT_ID + "')";
 		runMongo("const studentIds=[" + studentIds + "];"
@@ -164,6 +166,7 @@ class AiAssistantLifecycleE2ETest extends BaseTest {
 
 	@AfterAll
 	static void cleanupDisposableAiFixtures() {
+		if (!isSeleniumEnabled()) return;
 		if (!fixturesCreated) return;
 		var studentIds = "ObjectId('" + MALE_STUDENT_ID + "'),ObjectId('" + FEMALE_STUDENT_ID + "')";
 		var ownerIds = "ObjectId('" + MALE_OWNER_ID + "'),ObjectId('" + FEMALE_OWNER_ID + "'),"

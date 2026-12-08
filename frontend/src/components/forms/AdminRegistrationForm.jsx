@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { AlertCircle, ArrowRight, Lock, ShieldCheck } from 'lucide-react';
 import Button from '../common/Button';
+import FieldError from '../common/FieldError';
+import { isEmail, isTrimmedRequired, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const AdminRegistrationForm = () => {
   const { login, logout } = useAuth();
@@ -11,10 +13,22 @@ export const AdminRegistrationForm = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const handleSignIn = async (event) => {
     event.preventDefault();
+    if (loading) return;
     setError('');
+    setFieldErrors({});
+    if (!isTrimmedRequired(email) || !isTrimmedRequired(password)) {
+      setError('Please provide both your email address and password.');
+      return;
+    }
+    if (!isEmail(email)) {
+      setFieldErrors({ email: 'Enter a valid email address.' });
+      setError('Check the highlighted field.');
+      return;
+    }
     setLoading(true);
     try {
       const user = await login(email, password);
@@ -24,7 +38,9 @@ export const AdminRegistrationForm = () => {
       }
       navigate('/admin/dashboard');
     } catch (signInError) {
-      setError(signInError.message || 'Administrator sign-in failed.');
+      const mapped = getApiFieldErrors(signInError);
+      setFieldErrors(mapped);
+      setError(Object.keys(mapped).length ? 'Check the highlighted fields.' : getApiErrorMessage(signInError, 'Administrator sign-in failed.'));
     } finally {
       setLoading(false);
     }
@@ -65,6 +81,7 @@ export const AdminRegistrationForm = () => {
             onChange={(event) => setEmail(event.target.value)}
             className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
           />
+          <FieldError id="admin-email-error" message={fieldErrors.email} />
         </div>
 
         <div>

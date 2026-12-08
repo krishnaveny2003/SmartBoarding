@@ -485,12 +485,13 @@ public class StudentComplaintService {
 			throw new AccessDeniedException("You cannot add complaint evidence.");
 		}
 		try {
-			var contentType = storageService.validateImage(file.getBytes(), file.getContentType());
+			var content = file.getBytes();
+			var contentType = storageService.validateImage(content, file.getContentType());
 			var extension = SupabaseStorageService.extensionFor(contentType);
 			var objectPath = "complaints/" + complaintId + "/"
 					+ role.name().toLowerCase(java.util.Locale.ROOT) + "-"
 					+ UUID.randomUUID() + "." + extension;
-			storageService.upload(evidenceBucket, objectPath, file.getBytes(), contentType);
+			storageService.upload(evidenceBucket, objectPath, content, contentType);
 			var evidence = new ComplaintEvidence(objectPath, contentType, role.name(), Instant.now());
 			var evidenceList = new java.util.ArrayList<>(complaint.getEvidence());
 			evidenceList.add(evidence);

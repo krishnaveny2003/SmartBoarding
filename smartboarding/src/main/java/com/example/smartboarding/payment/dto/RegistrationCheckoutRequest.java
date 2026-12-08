@@ -2,8 +2,14 @@ package com.example.smartboarding.payment.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record RegistrationCheckoutRequest(
-		@NotBlank @Email String email,
-		@NotBlank String password) {
+		@NotBlank @Email @Size(max = 254) String email,
+		@NotBlank @Size(min = 8, max = 72) String password) {
+
+	@Override
+	public String toString() {
+		return "RegistrationCheckoutRequest[email=" + email + ", password=[REDACTED]]";
+	}
 }

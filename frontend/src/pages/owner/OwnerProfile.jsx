@@ -4,6 +4,8 @@ import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import { AlertCircle, CheckCircle2, User } from 'lucide-react';
 import complaintService from '../../services/complaintService';
+import FieldError from '../../components/common/FieldError';
+import { isSriLankanPhone, isTrimmedRequired, validateTextLength, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 const emptyForm = {
   fullName: '',
@@ -22,6 +24,7 @@ export const OwnerProfile = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [warningExplanation, setWarningExplanation] = useState('');
   const [warning, setWarning] = useState(null);
 
@@ -51,6 +54,13 @@ export const OwnerProfile = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (saving) return;
+    setFieldErrors({});
+    const nextErrors = {};
+    if (!isTrimmedRequired(form.fullName)) nextErrors.fullName = 'Full name is required.';
+    if (!isSriLankanPhone(form.phone)) nextErrors.phone = 'Enter a supported Sri Lankan phone number.';
+    if (!isTrimmedRequired(form.address)) nextErrors.address = 'Address is required.';
+    if (Object.keys(nextErrors).length) { setFieldErrors(nextErrors); setError('Please correct the highlighted fields.'); return; }
     setSaving(true);
     setError('');
     setSuccess('');
@@ -71,7 +81,9 @@ export const OwnerProfile = () => {
       });
       setSuccess('Profile updated.');
     } catch (saveError) {
-      setError(saveError.message || 'Unable to update your profile.');
+      const mapped = getApiFieldErrors(saveError);
+      setFieldErrors(mapped);
+      setError(Object.keys(mapped).length ? 'Please correct the highlighted fields.' : getApiErrorMessage(saveError, 'Unable to update your profile.'));
     } finally {
       setSaving(false);
     }
@@ -117,6 +129,10 @@ export const OwnerProfile = () => {
             <form
               onSubmit={async (event) => {
                 event.preventDefault();
+                if (saving) return;
+                setFieldErrors({});
+                const explanationError = validateTextLength(warningExplanation, { required: true, min: 10, max: 2000, label: 'Warning explanation' });
+                if (explanationError) { setFieldErrors({ warningExplanation: explanationError }); setError('Please correct the highlighted field.'); return; }
                 setSaving(true);
                 setError('');
                 try {
@@ -124,7 +140,9 @@ export const OwnerProfile = () => {
                   setSuccess('Your warning explanation was submitted for admin review.');
                   setWarning({ ...warning, complaintWarningExplanation: warningExplanation });
                 } catch (submitError) {
-                  setError(submitError.message);
+                  const mapped = getApiFieldErrors(submitError);
+                  setFieldErrors(mapped);
+                  setError(Object.keys(mapped).length ? 'Please correct the highlighted fields.' : getApiErrorMessage(submitError, 'Unable to submit your explanation.'));
                 } finally {
                   setSaving(false);
                 }

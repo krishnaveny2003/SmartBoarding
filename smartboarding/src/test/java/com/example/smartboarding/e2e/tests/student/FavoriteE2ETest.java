@@ -22,6 +22,7 @@ class FavoriteE2ETest extends BaseTest {
 
 	@AfterEach
 	void removeCreatedFavoriteNotification() {
+		if (!isSeleniumEnabled()) return;
 		runMongo("const property=db.properties.findOne({_id:ObjectId('" + TestDataFactory.propertyId()
 				+ "')},{ownerId:1,propertyName:1});"
 				+ "const student=db.users.findOne({email:'" + TestDataFactory.studentEmail()

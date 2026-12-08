@@ -5,6 +5,8 @@ import { Eye, EyeOff, Lock, Mail, Home, AlertCircle, CheckCircle2, KeyRound } fr
 import Modal from '../../components/common/Modal';
 import Button from '../../components/common/Button';
 import BrandWordmark from '../../components/common/BrandWordmark';
+import FieldError from '../../components/common/FieldError';
+import { isEmail, isTrimmedRequired, passwordError, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const LoginPage = () => {
   const { login, forgotPassword, resetPassword } = useAuth();
@@ -16,6 +18,7 @@ export const LoginPage = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Forgot password flow state
   // step 1: enter email, step 2: enter OTP & new password, step 3: success
@@ -41,9 +44,16 @@ export const LoginPage = () => {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
+    if (loading) return;
 
-    if (!email || !password) {
+    if (!isTrimmedRequired(email) || !isTrimmedRequired(password)) {
       setError('Please provide both your email address and password.');
+      return;
+    }
+    if (!isEmail(email)) {
+      setFieldErrors({ email: 'Enter a valid email address.' });
+      setError('Please correct the highlighted field.');
       return;
     }
 
@@ -52,7 +62,11 @@ export const LoginPage = () => {
       const user = await login(email, password);
       redirectByRole(user.role);
     } catch (err) {
-      setError(err.message || 'Login failed. Please check your credentials.');
+      const mapped = getApiFieldErrors(err);
+      setFieldErrors(mapped);
+      setError(Object.keys(mapped).length
+        ? 'Please correct the highlighted fields.'
+        : getApiErrorMessage(err, 'Login failed. Please check your credentials.'));
     } finally {
       setLoading(false);
     }
@@ -86,8 +100,8 @@ export const LoginPage = () => {
       setForgotError('Please enter the 6-digit OTP code sent to your email.');
       return;
     }
-    if (!newPassword || newPassword.length < 6) {
-      setForgotError('New password must be at least 6 characters long.');
+    if (!newPassword || newPassword.length < 8) {
+      setForgotError(passwordError(newPassword));
       return;
     }
     if (newPassword !== confirmNewPassword) {
@@ -155,12 +169,15 @@ export const LoginPage = () => {
               </div>
               <input
                 type="email"
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@kln.ac.lk, owner@gmail.com, or admin@stayhub.lk"
                 className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C] focus:border-transparent transition-all"
               />
             </div>
+            <FieldError id="login-email-error" message={fieldErrors.email} />
           </div>
 
           <div>

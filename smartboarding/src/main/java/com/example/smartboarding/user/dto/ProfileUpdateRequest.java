@@ -2,16 +2,18 @@ package com.example.smartboarding.user.dto;
 
 import com.example.smartboarding.user.UserGender;
 
+import com.example.smartboarding.common.validation.SriLankanMobileNumber;
+
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ProfileUpdateRequest(
 		@Size(min = 2, max = 100) @Pattern(regexp = ".*\\S.*") String fullName,
-		@Pattern(regexp = "^\\+?[0-9][0-9()\\-\\s]{6,19}$") String phone,
+		@SriLankanMobileNumber String phone,
 		@Size(max = 500) String profileImageUrl,
 		@Size(max = 500) String currentAddress,
 		@Size(max = 100) String emergencyContactName,
-		@Pattern(regexp = "^$|^\\+?[0-9][0-9()\\-\\s]{6,19}$") String emergencyContactPhone,
+		@SriLankanMobileNumber(allowBlank = true) String emergencyContactPhone,
 		@Size(max = 300) String address,
 		UserGender gender,
 		@Size(max = 160) String universityName,

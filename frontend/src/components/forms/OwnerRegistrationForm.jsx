@@ -35,6 +35,16 @@ import {
 } from 'lucide-react';
 import Button from '../common/Button';
 import OtpVerificationModal from '../common/OtpVerificationModal';
+import FieldError from '../common/FieldError';
+import {
+  isEmail,
+  isSriLankanPhone,
+  isTrimmedRequired,
+  passwordError,
+  validateFile,
+  getApiFieldErrors,
+  getApiErrorMessage,
+} from '../../utils/validation';
 
 export const OwnerRegistrationForm = () => {
   const { registerOwner, verifyOtp, resendOtp } = useAuth();
@@ -162,12 +172,13 @@ export const OwnerRegistrationForm = () => {
   const handleFileUpload = (e, field, setPreview, setFile) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024
-      || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      window.alert('Choose a PNG, JPEG, or WebP image no larger than 5 MB.');
+    const fileError = validateFile(file);
+    if (fileError) {
+      setFieldErrors((previous) => ({ ...previous, [field]: fileError }));
       e.target.value = '';
       return;
     }
+    setFieldErrors((previous) => ({ ...previous, [field]: '' }));
     setFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -181,6 +192,7 @@ export const OwnerRegistrationForm = () => {
     reader.readAsDataURL(file);
   };
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [successNote, setSuccessNote] = useState(false);
 
@@ -222,9 +234,21 @@ export const OwnerRegistrationForm = () => {
 
   const handleNext = () => {
     setError('');
+    setFieldErrors({});
     if (currentStep === 1) {
-      if (!formData.fullName || !formData.phone || !formData.email || !formData.nic) {
+      if (!isTrimmedRequired(formData.fullName) || !isTrimmedRequired(formData.phone) ||
+          !isTrimmedRequired(formData.email) || !isTrimmedRequired(formData.nic)) {
         setError('Please complete Full Name, Phone, Email, and NIC Number.');
+        return;
+      }
+      if (!isEmail(formData.email)) {
+        setFieldErrors({ email: 'Enter a valid email address.' });
+        setError('Check the highlighted field.');
+        return;
+      }
+      if (!isSriLankanPhone(formData.phone)) {
+        setFieldErrors({ phone: 'Enter a supported Sri Lankan phone number.' });
+        setError('Check the highlighted field.');
         return;
       }
       setCurrentStep(2);
@@ -248,12 +272,14 @@ export const OwnerRegistrationForm = () => {
       }
       setCurrentStep(3);
     } else if (currentStep === 3) {
-      if (!formData.username && !formData.email) {
+      if (!isTrimmedRequired(formData.username) && !isTrimmedRequired(formData.email)) {
         setError('Please enter a username.');
         return;
       }
-      if (!formData.password || formData.password.length < 8) {
-        setError('Password must be at least 8 characters long.');
+      const passwordValidation = passwordError(formData.password);
+      if (passwordValidation) {
+        setFieldErrors({ password: passwordValidation });
+        setError('Check the highlighted field.');
         return;
       }
       if (formData.password !== formData.confirmPassword) {
@@ -275,7 +301,9 @@ export const OwnerRegistrationForm = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
+    setFieldErrors({});
     if (!billFile) {
       setCurrentStep(2);
       setError('Select a utility bill image before submitting your registration.');
@@ -339,7 +367,11 @@ export const OwnerRegistrationForm = () => {
       }
       window.location.assign(checkout.checkoutUrl);
     } catch (err) {
-      setError(err.message || 'Owner registration or payment checkout failed.');
+      const mapped = getApiFieldErrors(err);
+      setFieldErrors(mapped);
+      setError(Object.keys(mapped).length
+        ? 'Please correct the highlighted fields.'
+        : getApiErrorMessage(err, 'Owner registration or payment checkout failed.'));
     } finally {
       setLoading(false);
     }
@@ -622,11 +654,14 @@ export const OwnerRegistrationForm = () => {
               <input
                 type="tel"
                 required
+                aria-invalid={Boolean(fieldErrors.phone)}
+                aria-describedby={fieldErrors.phone ? 'owner-phone-error' : undefined}
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 placeholder="e.g. +94 77 789 1234"
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
               />
+              <FieldError id="owner-phone-error" message={fieldErrors.phone} />
             </div>
 
             <div>
@@ -634,11 +669,14 @@ export const OwnerRegistrationForm = () => {
               <input
                 type="email"
                 required
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? 'owner-email-error' : undefined}
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder="e.g. sunil.w@gmail.com"
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E8D8C5] bg-[#F8EADC] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#09251C]"
               />
+              <FieldError id="owner-email-error" message={fieldErrors.email} />
             </div>
 
             <div>
@@ -1153,6 +1191,8 @@ export const OwnerRegistrationForm = () => {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? 'owner-password-error' : undefined}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   placeholder="At least 8 characters"
@@ -1166,6 +1206,7 @@ export const OwnerRegistrationForm = () => {
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              <FieldError id="owner-password-error" message={fieldErrors.password} />
             </div>
 
             <div>

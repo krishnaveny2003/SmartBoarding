@@ -89,7 +89,7 @@ public class AuthController {
 	@PostMapping("/logout")
 	public ResponseEntity<ApiResponse<Void>> logout(
 			@RequestHeader("Authorization") String authorizationHeader,
-			@RequestBody(required = false) RefreshTokenRequest request,
+			@Valid @RequestBody(required = false) RefreshTokenRequest request,
 			@AuthenticationPrincipal UserPrincipal principal) {
 		authService.logout(authorizationHeader, request == null ? null : request.refreshToken(), principal);
 		return ResponseEntity.ok(ApiResponse.success("Logged out successfully", null));

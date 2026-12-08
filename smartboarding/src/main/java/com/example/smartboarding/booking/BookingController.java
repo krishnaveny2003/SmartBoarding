@@ -118,7 +118,7 @@ public class BookingController {
 	@PutMapping("/bookings/{bookingId}/cancel")
 	public ResponseEntity<ApiResponse<BookingResponse>> cancel(
 			@PathVariable("bookingId") String bookingId,
-			@RequestBody(required = false) CancelBookingRequest request,
+			@Valid @RequestBody(required = false) CancelBookingRequest request,
 			@AuthenticationPrincipal UserPrincipal principal) {
 		return ResponseEntity.ok(ApiResponse.success(
 				"Booking cancelled", bookingService.cancel(bookingId, request, principal)));

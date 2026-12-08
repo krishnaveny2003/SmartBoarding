@@ -4,12 +4,14 @@ import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Building2, Search, ShieldCheck } from 'lucide-react';
+import { validateTextLength, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const OwnerManagement = () => {
   const [owners, setOwners] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [loading, setLoading] = useState(true);
+  const [moderationError, setModerationError] = useState('');
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -39,13 +41,17 @@ export const OwnerManagement = () => {
   };
 
   const handleConfirmAction = async () => {
-    if (!targetOwner) return;
+    if (!targetOwner || actionLoading) return;
+    setModerationError('');
     setActionLoading(true);
     const newStatus = targetOwner.status === 'Active' ? 'Suspended' : 'Active';
-    if (newStatus === 'Suspended' && !reason.trim()) {
-      setActionLoading(false);
-      alert('Enter a reason before suspending this account.');
-      return;
+    if (newStatus === 'Suspended') {
+      const reasonError = validateTextLength(reason, { required: true, min: 5, max: 1000, label: 'Suspension reason' });
+      if (reasonError) {
+        setActionLoading(false);
+        setModerationError(reasonError);
+        return;
+      }
     }
 
     try {
@@ -53,7 +59,8 @@ export const OwnerManagement = () => {
       setDialogOpen(false);
       loadOwners();
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setModerationError(Object.keys(mapped).length ? Object.values(mapped)[0] : getApiErrorMessage(err, 'Unable to update owner status.'));
     } finally {
       setActionLoading(false);
     }

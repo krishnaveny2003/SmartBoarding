@@ -5,12 +5,15 @@ import Button from '../../components/common/Button';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { Users, Search, Ban, CheckCircle, ShieldCheck, UserCheck } from 'lucide-react';
 import { SRI_LANKAN_UNIVERSITIES } from '../../constants';
+import FieldError from '../../components/common/FieldError';
+import { validateTextLength, getApiFieldErrors, getApiErrorMessage } from '../../utils/validation';
 
 export const StudentManagement = () => {
   const [students, setStudents] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [loading, setLoading] = useState(true);
+  const [moderationError, setModerationError] = useState('');
 
   // Suspend / Activate Dialog State
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -39,12 +42,20 @@ export const StudentManagement = () => {
   };
 
   const handleConfirmAction = async () => {
-    if (!targetStudent) return;
+    if (!targetStudent || actionLoading) return;
+    setModerationError('');
     setActionLoading(true);
     const newStatus = targetStudent.status === 'Active' ? 'Suspended' : 'Active';
+    if (newStatus === 'Suspended') {
+      const reasonError = validateTextLength(reason, { required: true, min: 5, max: 1000, label: 'Suspension reason' });
+      if (reasonError) {
+        setModerationError(reasonError);
+        setActionLoading(false);
+        return;
+      }
+    }
     if (newStatus === 'Suspended' && !reason.trim()) {
       setActionLoading(false);
-      alert('Enter a reason before suspending this account.');
       return;
     }
 
@@ -53,7 +64,8 @@ export const StudentManagement = () => {
       setDialogOpen(false);
       loadStudents();
     } catch (err) {
-      alert(err.message);
+      const mapped = getApiFieldErrors(err);
+      setModerationError(Object.keys(mapped).length ? Object.values(mapped)[0] : getApiErrorMessage(err, 'Unable to update student status.'));
     } finally {
       setActionLoading(false);
     }

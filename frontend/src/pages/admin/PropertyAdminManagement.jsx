@@ -5,6 +5,8 @@ import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Modal from '../../components/common/Modal';
 import adminService from '../../services/adminService';
 import verificationService from '../../services/verificationService';
+import FieldError from '../../components/common/FieldError';
+import { validateTextLength, getApiFieldErrors } from '../../utils/validation';
 
 const evidenceFiles = [
   ['nicImageUrl', 'Owner identity document'],
@@ -30,6 +32,7 @@ export const PropertyAdminManagement = () => {
   const [actionTarget, setActionTarget] = useState(null);
   const [rejectionTarget, setRejectionTarget] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [rejectionErrors, setRejectionErrors] = useState({});
 
   const loadProperties = useCallback(async () => {
     setLoading(true);
@@ -134,7 +137,10 @@ export const PropertyAdminManagement = () => {
 
   const submitRejection = async (event) => {
     event.preventDefault();
-    if (!rejectionTarget) return;
+    if (!rejectionTarget || actionLoading) return;
+    setRejectionErrors({});
+    const reasonError = validateTextLength(rejectionReason, { required: true, min: 5, max: 2000, label: 'Rejection reason' });
+    if (reasonError) { setRejectionErrors({ rejectionReason: reasonError }); return; }
     setActionLoading(true);
     setError('');
     setSuccess('');
@@ -145,7 +151,9 @@ export const PropertyAdminManagement = () => {
       setRejectionReason('');
       await loadProperties();
     } catch (requestError) {
-      setError(requestError.message || 'The property could not be rejected.');
+      const mapped = getApiFieldErrors(requestError);
+      setRejectionErrors(mapped);
+      setError(Object.keys(mapped).length ? 'Please correct the highlighted fields.' : requestError.message || 'The property could not be rejected.');
     } finally {
       setActionLoading(false);
     }

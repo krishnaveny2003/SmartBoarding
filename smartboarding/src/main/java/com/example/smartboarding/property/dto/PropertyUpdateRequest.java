@@ -6,6 +6,7 @@ import java.util.List;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import com.example.smartboarding.property.PropertyArea;
@@ -17,13 +18,15 @@ public record PropertyUpdateRequest(
 		@Size(max = 500) String address,
 		@Size(max = 120) String city,
 		@Size(max = 160) String nearestUniversity,
-		String genderCategory,
+		@Size(max = 40) String genderCategory,
 		@DecimalMin("0.01") BigDecimal monthlyPrice,
 		@DecimalMin("0.0") BigDecimal depositAmount,
 		@DecimalMin("0.0") Double distanceKm,
 		@Size(max = 120) String distanceDisplay,
 		@DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
 		@DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
+		@Pattern(regexp = "(?i)^(ACTIVE|HIDDEN|INACTIVE)$",
+				message = "Status must be Active or Hidden.")
 		String status,
 		@Size(max = 12) List<@NotBlank @Size(max = 120) String> amenities,
 		List<Object> rooms,

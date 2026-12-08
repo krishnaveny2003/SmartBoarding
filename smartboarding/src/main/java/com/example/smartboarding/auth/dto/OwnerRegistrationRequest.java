@@ -8,13 +8,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import com.example.smartboarding.common.validation.SriLankanMobileNumber;
 import com.example.smartboarding.property.PropertyArea;
 
 public record OwnerRegistrationRequest(
 		@NotBlank @Size(max = 100) String fullName,
 		@NotBlank @Email @Size(max = 254) String email,
-		@NotBlank @Size(min = 6, max = 72) String password,
-		@NotBlank @Pattern(regexp = "^[+0-9][0-9 ()-]{6,19}$") String phone,
+		@NotBlank @Size(min = 8, max = 72) String password,
+		@NotBlank @SriLankanMobileNumber String phone,
 		@NotBlank @Size(max = 32) String nic,
 		@NotBlank @Size(max = 500) String address,
 		@NotBlank @Size(max = 160) String propertyName,

@@ -65,6 +65,7 @@ class AdminPropertyApprovalE2ETest extends BaseTest {
 
 	@BeforeAll
 	static void createDisposableFixtures() {
+		if (!isSeleniumEnabled()) return;
 		assertFixtureIdsAreUnused();
 		fixtureIdsReserved = true;
 		runMongo("""
