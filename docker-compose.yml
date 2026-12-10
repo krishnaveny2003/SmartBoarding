@@ -1,6 +1,7 @@
 services:
   backend:
     build:
+      image: reehanmohammed/smartboarding-backend:latest
       context: ./smartboarding
       dockerfile: Dockerfile
     env_file:
@@ -29,6 +30,7 @@ services:
 
   frontend:
     build:
+      image: reehanmohammed/smartboarding-frontend:latest
       context: ./frontend
       dockerfile: Dockerfile
       args:
