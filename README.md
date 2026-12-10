@@ -191,6 +191,26 @@ npm run preview
 
 The frontend API client is centralized in `frontend/src/services/api.js`. It attaches JWT bearer tokens, refreshes expired sessions, unwraps successful `ApiResponse` bodies, and preserves backend validation errors for field-level display.
 
+### API rate limiting
+
+The backend enforces Bucket4j token-bucket limits before controller execution. Public auth and search policies use trusted client IP addresses; booking creation and AI chat use the authenticated MongoDB user ID.
+
+| Variable prefix | Default |
+| --- | --- |
+| `RATE_LIMIT_LOGIN_*` | 5 requests/minute/IP |
+| `RATE_LIMIT_REGISTER_*` | 3 requests/minute/IP |
+| `RATE_LIMIT_OTP_RESEND_*` | 3 requests/5 minutes/IP |
+| `RATE_LIMIT_OTP_VERIFY_*` | 5 requests/5 minutes/IP |
+| `RATE_LIMIT_PASSWORD_RECOVERY_*` | 3 requests/5 minutes/IP |
+| `RATE_LIMIT_SEARCH_*` | 60 requests/minute/IP |
+| `RATE_LIMIT_BOOKING_*` | 10 requests/minute/user |
+| `RATE_LIMIT_AI_*` | 10 requests/minute/user |
+| `RATE_LIMIT_GENERAL_*` | 120 requests/minute/IP |
+
+Set these variables in `smartboarding/.env`, the backend `env_file` used by Compose. `RATE_LIMIT_TRUSTED_PROXIES` accepts explicit proxy IP/CIDR values. An empty value trusts no forwarding header, and CORS `OPTIONS` requests are excluded.
+
+The limiter is instance-local. Docker Compose currently runs one backend instance, so counters work as a single-process deployment. Restarting it clears counters. For horizontal scaling, replace the in-memory provider with shared Redis Bucket4j storage while preserving the filter and policy interface.
+
 ## Backend configuration
 
 Important variables from `smartboarding/.env.example`:

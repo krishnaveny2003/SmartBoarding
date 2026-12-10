@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { FiCheckCircle, FiXCircle, FiAlertTriangle, FiInfo, FiX } from 'react-icons/fi';
+import { useEffect } from 'react';
+import { RATE_LIMIT_EVENT } from '../services/api';
 
 const ToastContext = createContext(null);
 
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
-
   const removeToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
@@ -18,6 +19,14 @@ export const ToastProvider = ({ children }) => {
       removeToast(id);
     }, duration);
   }, [removeToast]);
+
+  useEffect(() => {
+    const handleRateLimit = (event) => {
+      showToast(event.detail?.message || 'Too many requests. Please try again later.', 'warning', 5000);
+    };
+    window.addEventListener(RATE_LIMIT_EVENT, handleRateLimit);
+    return () => window.removeEventListener(RATE_LIMIT_EVENT, handleRateLimit);
+  }, [showToast]);
 
   const getIcon = (type) => {
     switch (type) {
